@@ -1,0 +1,72 @@
+# Bite
+
+今天吃什麼？ Bite answers with one real dish from a restaurant near you in
+Taiwan: its name, its price, where it is, and where the price came from.
+Don't like it? 換一道.
+
+- **Real menus.** Dishes and prices are read from restaurants' own ordering
+  pages and chains' own sites, and each shows its source and the day it was read.
+- **Your spot stays on your phone.** There is no server. The phone downloads
+  the menu file for the 5 km square you are in and does the rest itself.
+- **No account**, no ads, nothing to set up. It installs as an app and keeps
+  your filters on the phone.
+- **Two prices when both are known.** Where a shop lists its own delivery-app
+  price beside its shop price, Bite shows the difference.
+
+## Run it
+
+Node 22 or newer, and Python 3.11 or newer for the maps.
+
+```sh
+npm ci
+pip install -r scrape/requirements.txt
+python scrape/overture.py && python scrape/places.py   # the map (~200 MB, once a month)
+node scrape/tiles.ts                                   # data/ → public/data/
+npm run dev
+```
+
+`npm test` (no network), `npm run check` (types), `npm run build`.
+
+With a build being served (`npm run build && npm run preview`):
+`node tools/flow.cjs` walks the app at twelve landmarks and watches every
+request; `node tools/audit.cjs 100` opens the real page behind 100 random dishes.
+
+## How it fits together
+
+| Where | What |
+| --- | --- |
+| `scrape/crawl.ts <source>` | reads every shop of one ordering platform into `.cache/` |
+| `scrape/sources/` | one small reader per platform, each with an off switch in `index.ts` |
+| `scrape/chains.ts` | the chains' prices → `data/chains.json` |
+| `scrape/overture.py`, `places.py`, `links.py` | the open map: places to start from, chains' branches, other restaurants |
+| `scrape/geocode.py` | a shop's address → a point |
+| `scrape/dish.ts` | what a menu line is: a meal, a side, a drink, goods |
+| `scrape/build.ts` | menus → `data/menus.ndjson.gz`, over the last good copy |
+| `scrape/tiles.ts` | the files the app downloads → `public/data/` (not in git) |
+| `src/core/` | filtering, picking, comparing, hours, search; no screen, no network |
+| `src/main.ts`, `src/ui/` | the screens |
+
+[`docs/SOURCES.md`](docs/SOURCES.md) lists every source tried and what it gave.
+[`docs/BRIEF.md`](docs/BRIEF.md) holds what Bite is for and its rules.
+
+## The weekly round
+
+`.github/workflows/menus.yml` reads everything again and keeps the result as
+the `menus` release. It runs by hand, or every Tuesday morning once the
+repository variable `MENUS` is `on`. A menu that shrinks by half or jumps in
+price is held until the next round says the same.
+
+`.github/workflows/deploy.yml` publishes to Cloudflare Pages, by hand only.
+
+## You run a restaurant?
+
+Wrong price, or don't want to be here?
+[Open an issue](https://github.com/JayPengX/Bite/issues/new) with the shop and
+branch, and it will be fixed or removed.
+
+## Credits
+
+Places, house numbers and districts: [Overture Maps Foundation](https://overturemaps.org/)
+(CDLA Permissive 2.0 and others). Stations and districts include
+[© OpenStreetMap contributors](https://www.openstreetmap.org/copyright) (ODbL).
+Names and prices belong to the restaurants that publish them.

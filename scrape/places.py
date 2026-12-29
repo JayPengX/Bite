@@ -55,7 +55,20 @@ for name, county, lat, lng in districts:
     grid.add((lat, lng), (county, name))
 
 
+# Which district a spot is in: what the house numbers round it say. The nearest
+# district's middle is only for where there are none.
+doors = Near(0.01)
+for county, name, lat, lng in db.execute("""SELECT mode(address_levels[1].value || '|' || address_levels[2].value) AS town, 0, avg(y), avg(x)
+    FROM '.cache/addresses.parquet' WHERE country = 'TW' GROUP BY round(y / 0.002), round(x / 0.002)""").fetchall():
+    doors.add((lat, lng), tuple(county.split('|')))
+
+
 def where(spot):
+    votes = {}
+    for d, town in doors.around(spot, 700):
+        votes[town] = votes.get(town, 0) + 1 / (d + 60) ** 2
+    if votes:
+        return max(votes, key=votes.get)
     near = min(grid.around(spot, 30_000), default=None)
     return near[1] if near else ('', '')
 
@@ -79,7 +92,7 @@ for name, (lat, lng) in HSR.items():
     spot(f'高鐵{name}站', 'rail', lat, lng)
 for cls, x, y, name in db.execute(f"""SELECT class, x, y, names.primary FROM {I} WHERE class IN ('railway_station', 'subway_station')
     AND names.primary IS NOT NULL AND x > 119.4 ORDER BY class""").fetchall():
-    n = name.replace('台', '臺') if name.startswith('台') else name
+    n = (name.replace('台', '臺') if name.startswith('台') else name).replace('宫', '宮').replace('门', '門')
     if re.fullmatch(r'[\u4e00-\u9fff/．·（）()A-Za-z0-9]{1,14}', n) and where((y, x))[0]:
         stem = re.sub(r'(?<=.)(?:車站|站)$', '', n).removeprefix('高鐵')
         if stem in HSR and metres(HSR[stem], (y, x)) < 1500:

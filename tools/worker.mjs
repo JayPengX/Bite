@@ -16,7 +16,7 @@ addEventListener('install',e=>e.waitUntil(caches.open(NAME).then(c=>c.addAll(FIL
 addEventListener('activate',e=>e.waitUntil(caches.keys().then(ks=>Promise.all(ks.filter(k=>k.startsWith('bite-')&&k!==NAME).map(k=>caches.delete(k)))).then(()=>clients.claim())));
 addEventListener('fetch',e=>{const u=new URL(e.request.url),root=new URL('./',location).pathname;
 if(e.request.method!=='GET'||u.origin!==location.origin||u.pathname.startsWith(root+'data/'))return;
-if(e.request.mode==='navigate')return e.respondWith(fetch(e.request).then(r=>r.ok?r:Promise.reject()).catch(()=>caches.match(new URL('./',location).href)));
-e.respondWith(caches.match(e.request).then(r=>r||fetch(e.request)))});
+if(e.request.mode==='navigate')return e.respondWith(fetch(e.request).then(r=>r.ok?r:Promise.reject()).catch(()=>caches.match(new URL('./',location).href,{ignoreVary:true})));
+e.respondWith(caches.match(e.request,{ignoreVary:true}).then(r=>r||fetch(e.request)))});
 `);
 console.log(name, files.length, 'files');

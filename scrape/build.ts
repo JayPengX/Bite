@@ -88,7 +88,7 @@ export function shopFrom(src: string, r: Read, geo: [number, number, number, str
   if (r.delivery !== undefined) m.del = r.delivery ? 1 : 0;
   const h = (r.hours ?? []).filter(x => x.days.length && /^\d\d:\d\d$/.test(x.start) && /^\d\d:\d\d$/.test(x.end));
   return {
-    id: `${src}:${r.id}`, n: name, ...(r.address ? { a: tidy(r.address).slice(0, 60) } : {}), at, on: r.at, src,
+    id: `${src}:${r.id}`, n: name, ...(r.address ? { a: tidy(r.address).replace(/^(?:[台臺]灣)?\s*\d{3,6}\s*(?:[台臺]灣)?\s*(?=\p{Script=Han})/u, '').slice(0, 60) } : {}), at, on: r.at, src,
     u: new URL(r.url).pathname, ...(h.length ? { h } : {}), m, menu
   };
 }

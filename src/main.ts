@@ -129,6 +129,8 @@ function locate(button: HTMLButtonElement) {
 
 async function go(to: Here) {
   const mine = ++visit;
+  // The phone's back button leads to the start; the address never holds a place.
+  if (!here && !history.state?.meal) history.pushState({ meal: true }, '');
   here = to;
   pool = null;
   ready = 0;
@@ -142,6 +144,11 @@ async function go(to: Here) {
   if (mine !== visit) return;
   again();
   next();
+}
+
+function leave() {
+  here = null;
+  start();
 }
 
 async function reach(radius: number) {
@@ -185,7 +192,7 @@ function waiting() {
 
 function top() {
   return h('header.top', null,
-    h('button.place', { type: 'button', onclick: () => { here = null; start(); }, 'aria-label': `換地方，現在是${here?.name}` }, icon('back'), h('span', null, here?.name ?? '')),
+    h('button.place', { type: 'button', onclick: () => history.state?.meal ? history.back() : leave(), 'aria-label': `換地方，現在是${here?.name}` }, icon('back'), h('span', null, here?.name ?? '')),
     h('button.tune', { type: 'button', onclick: () => tune() }, icon('tune'), h('span', null, wantWords(saved.want)))
   );
 }
@@ -287,7 +294,7 @@ function take(o: Offer, slip: HTMLElement, act: HTMLElement) {
   saved.meals = [{ dish: o.dish.n, shop: o.shop.n, price: o.dish.p, on: taiwan().date }, ...saved.meals].slice(0, 60);
   save(saved);
   slip.classList.add('taken');
-  slip.querySelector('.said')!.append(h('p.stamp', null, '就吃這個'));
+  slip.querySelector('.price')!.append(h('strong.stamp', null, '就吃這個'));
   act.replaceChildren(
     h('button.quiet', { type: 'button', onclick: () => {
       // Changed their mind: it was never eaten.
@@ -321,7 +328,7 @@ async function nothing() {
   try {
     await reach(4000);
     if (mine !== visit || at !== here?.at) return;
-    if (!paint() && saved.want.radius >= 4000) ways.replaceChildren(h('p', null, 'Bite 在這一帶還沒有讀到菜單。'));
+    if (!paint() && (saved.want.radius >= 4000 || !pool!.offers.length)) ways.replaceChildren(h('p', null, 'Bite 在這一帶還沒有讀到菜單。'));
     const near = await data.others(at, 1500);
     if (mine !== visit || at !== here?.at || !near.length) return;
     list.replaceChildren(...near.map(n => h('li', null, h('a', { href: mapLink(n.name, n.at), target: '_blank', rel: 'noopener noreferrer' }, h('b', null, n.name), h('span', null, `直線 ${far(n.away)}`)))));
@@ -331,5 +338,7 @@ async function nothing() {
   }
 }
 
+addEventListener('popstate', () => { document.querySelector('dialog')?.close(); leave(); });
+if (history.state?.meal) history.replaceState(null, '');
 start();
 if ('serviceWorker' in navigator && import.meta.env.PROD) void navigator.serviceWorker.register('./sw.js').catch(() => {});

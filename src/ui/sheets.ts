@@ -30,7 +30,7 @@ function sheet(title: string, ...body: Parameters<typeof h>[2][]): HTMLDialogEle
 
 export function filterSheet(want: Want, count: (w: Want) => number | null, done: (w: Want) => void) {
   const w: Want = { ...want, avoid: [...want.avoid] };
-  const go = h('button.main', { type: 'button', onclick: () => { d.close(); done(w); } });
+  const go = h('button.main', { type: 'button', onclick: () => d.close() });
   const paint = () => {
     const n = count(w);
     go.textContent = n === null ? '找找看' : n ? `看這 ${n.toLocaleString('en-US')} 道` : '沒有符合的，還是看看';
@@ -50,6 +50,8 @@ export function filterSheet(want: Want, count: (w: Want) => number | null, done:
     h('label.switch', null, h('input', { type: 'checkbox', checked: w.closed, onchange: (e: Event) => { w.closed = (e.target as HTMLInputElement).checked; paint(); } }), h('span', null, '也看現在休息的店')),
     h('div.foot', null, go)
   );
+  // However it closes, what was chosen counts.
+  d.addEventListener('close', () => JSON.stringify(w) !== JSON.stringify(want) && done(w));
   paint();
 }
 

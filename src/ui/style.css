@@ -83,12 +83,11 @@ footer nav { display: flex; gap: 1.25rem; }
   position: relative; background: var(--slip); padding: 1.5rem 1.375rem calc(1.25rem + var(--bite)); border-radius: var(--r) var(--r) 0 0;
   mask: conic-gradient(from -45deg at bottom, #0000, #000 1deg 89deg, #0000 90deg) bottom / calc(var(--bite) * 2) var(--bite) repeat-x, linear-gradient(#000 0 0) top / 100% calc(100% - var(--bite) + 0.5px) no-repeat;
 }
-.said { position: relative; }
 .kind { font-size: var(--t4); font-weight: 600; color: var(--soft); }
 .dish { font-size: var(--t1); line-height: 1.16; font-weight: 800; letter-spacing: -0.015em; margin: 0.25rem 0 0.75rem; text-wrap: balance; }
 .dish.mid { font-size: calc(var(--t1) * 0.8); }
 .dish.long { font-size: calc(var(--t1) * 0.62); line-height: 1.25; }
-.price { display: flex; align-items: baseline; gap: 0.25rem; color: var(--red); font-weight: 700; }
+.price { position: relative; display: flex; align-items: baseline; gap: 0.25rem; color: var(--red); font-weight: 700; }
 .price b { font-size: 2.125rem; line-height: 1.1; font-weight: 800; font-variant-numeric: tabular-nums; letter-spacing: -0.02em; }
 .source { font-size: var(--t4); color: var(--soft); margin-top: 0.25rem; }
 .source.old { color: var(--warn); }
@@ -107,7 +106,7 @@ footer nav { display: flex; gap: 1.25rem; }
 .count { font-size: var(--t4); color: var(--soft); text-align: center; padding: 0.875rem 0; }
 .act { position: sticky; bottom: 0; margin-top: auto; display: grid; grid-template-columns: 1fr 1.35fr; gap: 0.625rem; padding: 0.625rem 0 max(0.25rem, env(safe-area-inset-bottom)); background: var(--desk); }
 .stamp {
-  position: absolute; right: 0; bottom: 0.75rem; rotate: -8deg; border: 3px solid var(--red); color: var(--red); border-radius: 8px;
+  position: absolute; right: 0; top: 0; rotate: -8deg; border: 3px solid var(--red); color: var(--red); border-radius: 8px;
   padding: 0.125rem 0.625rem; font-weight: 800; background: var(--slip); animation: stamp 0.22s cubic-bezier(0.2, 0.9, 0.3, 1.2);
 }
 @keyframes stamp { from { scale: 1.8; opacity: 0; } }
