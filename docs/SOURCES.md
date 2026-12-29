@@ -9,6 +9,23 @@ from 4 restaurants within 1.5 km. **Both passed.**
 `node scrape/measure.ts` counts this from the files the app downloads.
 
 <!-- measure -->
+| Landmark | Restaurants | Meals | Of them chains |
+| --- | --- | --- | --- |
+| 臺北站（臺北市中正區） | 206 | 2,948 | 18 |
+| 公館站（臺北市中正區） | 91 | 1,471 | 11 |
+| 板橋站（新北市板橋區） | 171 | 3,065 | 18 |
+| 桃園站（桃園市桃園區） | 73 | 1,328 | 15 |
+| 新竹站（新竹市東區） | 113 | 1,877 | 15 |
+| 市政府站（臺中市西屯區） | 150 | 2,230 | 17 |
+| 臺中站（臺中市東區） | 69 | 1,047 | 13 |
+| 彰化站（彰化縣彰化市） | 36 | 617 | 12 |
+| 嘉義站（嘉義市） | 47 | 833 | 15 |
+| 臺南站（臺南市東區） | 106 | 1,456 | 14 |
+| 美麗島站（高雄市新興區） | 127 | 1,913 | 13 |
+| 花蓮站（花蓮縣花蓮市） | 35 | 656 | 7 |
+
+12 of 12 have enough; 12 without counting chains
+<!-- /measure -->
 
 ## Ordering platforms, shop by shop
 
@@ -47,7 +64,7 @@ there and are left out.
 | Uber Eats | sent the reader to a bot check |
 | foodpanda, 麥當勞, 達美樂, 八方雲集 | 403 |
 | 摩斯漢堡 | a proof-of-work challenge |
-| iMenu | its page tells automated readers to stay out |
+| iMenu | its menus come only through a server that wants the app's own key, and its page tells automated readers to stay out. About 45 shops |
 
 ## No use
 

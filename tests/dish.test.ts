@@ -66,3 +66,13 @@ test('a phone number in a name is never kept', () => {
   assert.equal(tidy('示範路100號 2樓'), '示範路100號 2樓');
   assert.equal(tidy('雞腿飯 500g 2026'), '雞腿飯 500g 2026');
 });
+
+test('a menu code goes, a grade of beef stays, and a name is said once', () => {
+  const name = (s: string) => readDish(s, '主餐', 150).name;
+  assert.equal(name('S6辣醬豬肉鍋'), '辣醬豬肉鍋');
+  assert.equal(name('sp10檳城大骨蝦麵'), '檳城大骨蝦麵');
+  assert.equal(name('S03火腿蛋沙拉麵'), '火腿蛋沙拉麵');
+  assert.equal(name('A5和牛丼飯'), 'A5和牛丼飯');
+  assert.equal(name('M9 和牛牛排飯'), 'M9 和牛牛排飯');
+  assert.equal(name('日式炒麵(日式炒麵)'), '日式炒麵');
+});
