@@ -84,7 +84,7 @@ footer nav { display: flex; gap: 1.25rem; }
   mask: conic-gradient(from -45deg at bottom, #0000, #000 1deg 89deg, #0000 90deg) bottom / calc(var(--bite) * 2) var(--bite) repeat-x, linear-gradient(#000 0 0) top / 100% calc(100% - var(--bite) + 0.5px) no-repeat;
 }
 .kind { font-size: var(--t4); font-weight: 600; color: var(--soft); }
-.dish { font-size: var(--t1); line-height: 1.16; font-weight: 800; letter-spacing: -0.015em; margin: 0.25rem 0 0.75rem; text-wrap: balance; }
+.dish { word-break: keep-all; overflow-wrap: anywhere; font-size: var(--t1); line-height: 1.16; font-weight: 800; letter-spacing: -0.015em; margin: 0.25rem 0 0.75rem; text-wrap: balance; }
 .dish.mid { font-size: calc(var(--t1) * 0.8); }
 .dish.long { font-size: calc(var(--t1) * 0.62); line-height: 1.25; }
 .price { position: relative; display: flex; align-items: baseline; gap: 0.25rem; color: var(--red); font-weight: 700; }

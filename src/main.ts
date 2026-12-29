@@ -238,6 +238,19 @@ export function mapLink(name: string, at: LatLng, address?: string): string {
     : `https://www.google.com/maps/search/${encodeURIComponent(name)}/@${at[0]},${at[1]},17z`;
 }
 
+// A long name breaks between words, never inside one: 咖哩雞肉飯 / (無配菜).
+const words = 'Segmenter' in Intl ? new Intl.Segmenter('zh-TW', { granularity: 'word' }) : null;
+function byWord(name: string): (string | Node)[] {
+  const parts: string[] = [];
+  for (const { segment: s } of words?.segment(name) ?? []) {
+    const last = parts.at(-1);
+    // A lone 飯 or 堡, and a closing mark, stay with the word before.
+    if (last && !/^[(（【「]/.test(s) && (([...s].length === 1 && [...last].length < 4) || /[(（【「]$/.test(last) || /^[)）】」!！]/.test(s))) parts[parts.length - 1] += s;
+    else parts.push(s);
+  }
+  return parts.length ? parts.flatMap((p, i) => (i ? [h('wbr'), p] : [p])) : [name];
+}
+
 function openWords(o: Offer): string {
   if (o.open.state === 'open') return o.open.left <= 45 ? `再 ${o.open.left} 分鐘打烊` : o.open.left >= 1435 ? '全天營業' : `營業到 ${o.open.until}`;
   if (o.open.state === 'closed') return o.open.next ? `現在休息，${o.open.next} 開` : '今天休息或已打烊';
@@ -259,7 +272,7 @@ function result(o: Offer, count: number, round: boolean) {
   const slip = h('article.slip', { 'aria-label': '這一道' },
     h('div.said', null,
     h('p.kind', null, STYLE[o.dish.s] ?? '主餐'),
-    h(`h1.dish.${size}`, { tabIndex: -1 }, o.dish.n),
+    h(`h1.dish.${size}`, { tabIndex: -1 }, ...byWord(o.dish.n)),
     h('p.price', null, h('span', null, 'NT$'), h('b', null, o.dish.p.toLocaleString('en-US')), o.dish.f && h('span', null, '起')),
     h('p.source', { className: o.old ? 'source old' : 'source' }, o.old ? `這是 ${day(o.on)} 的價格，現在可能不同。` : '', PRICE_FROM[o.from](o)),
     c && h('section.pair', { 'aria-label': '店裡和外送平台的價格' },
