@@ -79,7 +79,9 @@ Overture Maps, read once a month from its public bucket: restaurants, chain
 branches, 10.2 million house numbers, stations and districts. It was used in place
 of a plain OpenStreetMap extract because it holds far more of Taiwan's
 restaurants. It has no house numbers for 宜蘭縣, 南投縣 and 嘉義市; shops there are
-placed by a map entry with the same door or name.
+placed by a map entry with the same door or name, or by at least three businesses
+beside them on the same street. Tried on 8,222 shops whose door is known, that last way
+is within 27 m for half of them, within 119 m for 90%, and over 500 m off for 1%.
 
 ## Checks
 

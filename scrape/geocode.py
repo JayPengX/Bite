@@ -1,12 +1,17 @@
 """Puts each shop on the map from its own address: the door itself when the
 house-number file has it, else the nearest door on the same street within 10
 numbers, else a place of the map's own at that door or of that very name in
-the same county (the file has no 宜蘭縣, 南投縣 or 嘉義市). An address that could be two places is left out, never guessed.
+the same county, else the middle of a few businesses beside it on the same street
+(the file has no 宜蘭縣, 南投縣 or 嘉義市). An address that could be two places is
+left out, never guessed.
 
     python scrape/geocode.py    .cache/<source>.jsonl -> .cache/geo.json
+    python scrape/geocode.py --check    how far off the last way is, where the door is known
 """
 import json
+import math
 import os
+import sys
 
 import duckdb
 
@@ -78,6 +83,58 @@ def one(found, county):
         return round(sum(ys) / len(ys), 5), round(sum(xs) / len(xs), 5)
 
 
+# Any business on the same street with a door number near it. One pin of theirs
+# may be wrong, so a few must agree, near the middle of the right district.
+centre = {}
+for name, where, lat, lng, kind in json.load(open('.cache/spots.json')):
+    if kind == 'district':
+        centre.setdefault(name, []).append((where[:3], lat, lng))
+middles = [(name, lat, lng) for name, all in centre.items() for _, lat, lng in all]
+wanted = {r[3] for r in rows}
+along = {}
+for text, locality, x, y in db.execute("""SELECT addresses[1].freeform, addresses[1].locality, x, y FROM '.cache/places.parquet'
+  WHERE addresses[1].country = 'TW' AND addresses[1].freeform IS NOT NULL AND confidence > 0.3""").fetchall():
+    p = parse(text)
+    if p and p[2] in wanted:
+        # Every town has a 中正路: the district it says, else the one whose middle is nearest.
+        said = p[1] or (locality or '').replace('台', '臺')
+        town = said if said in centre else min(middles, key=lambda c: (c[1] - y) ** 2 + (c[2] - x) ** 2)[0]
+        # 嘉義市 is small and its addresses often leave out 東區 or 西區.
+        if 23.43 < y < 23.52 and 120.38 < x < 120.51 and town in ('東區', '西區'):
+            town = '嘉義市'
+        along.setdefault((town, p[2]), []).append((p[3], x, y))
+
+
+def beside(county, district, street, num):
+    if county == '嘉義市':
+        district = county
+    mid = [c for c in centre.get(district, []) if not county or c[0] == county]
+    if len(mid) != 1:
+        return None
+    _, lat, lng = mid[0]
+    seen = sorted((abs(n - num) + (n - num) % 2 * 4, x, y) for n, x, y in along.get((district, street), [])
+                  if abs(n - num) <= 40 and abs(y - lat) < 0.08 and abs(x - lng) < 0.09)
+    for size in (7, 5, 3):
+        near = seen[:size]
+        if len(near) < 3:
+            return None
+        x, y = (sorted(v[k] for v in near)[len(near) // 2] for k in (1, 2))
+        if sum(abs(v[1] - x) < 0.0025 and abs(v[2] - y) < 0.0025 for v in near) * 3 >= len(near) * 2:
+            return round(y, 5), round(x, 5)
+    return None
+
+
+if '--check' in sys.argv:
+    # How far off is the last way, where the door itself is known?
+    off = []
+    for i, *where, _ in rows:
+        if i in geo and geo[i][2] == 0:
+            spot = beside(*where)
+            off.append(math.hypot((spot[0] - geo[i][0]) * 110_600, (spot[1] - geo[i][1]) * 101_500) if spot else None)
+    got = sorted(o for o in off if o is not None)
+    print(f'{len(got)} of {len(off)} placed; half within {got[len(got) // 2]:.0f} m, 90% within {got[len(got) * 9 // 10]:.0f} m, {sum(o > 500 for o in got)} over 500 m')
+    sys.exit()
+
 for i, r in left.items():
     text = (r.get('address') or '').replace('台', '臺')
     county = next((c for c in COUNTIES if c in text), None)
@@ -85,6 +142,9 @@ for i, r in left.items():
     key = name_key(r.get('name'))
     if not spot and county and len(key) >= 3:
         spot = one(by_name.get(key, []), county)
+    if not spot and i in at:
+        spot = beside(*at[i][:4])
+        county = county or next((c[0] for c in centre.get(at[i][1], [])), None)
     if spot:
         d = at[i][1] if i in at and at[i][1] else ''
         geo[i] = [*spot, 0, county + d]
