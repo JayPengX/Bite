@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { dishesOf, looksRight, merge, partOfDay, shopFrom } from '../scrape/build.ts';
+import { board, type Word } from '../scrape/board.ts';
+import { mealsOf, onSign, paidFor, plated } from '../scrape/said.ts';
 import type { Dish, Shop } from '../src/core/types.ts';
 
 const d = (n: string, p: number): Dish => ({ n, p, s: 'rice', t: 0 });
@@ -67,4 +69,25 @@ test('a dish served for part of the day says so; a kitchen closing a little earl
   // Hours never set: the serving times stand in, or nothing does.
   assert.deepEqual(read(w('00:00', '23:59'), w('11:00', '20:00'), w('11:00', '20:00')).h, w('11:00', '20:00'));
   assert.equal(read(w('00:00', '23:59'), undefined, undefined).h, undefined);
+});
+
+test('a photographed menu: a price goes with the dish on its own line', () => {
+  const w = (x: number, y: number, len: number, t: string, sure = 0.99, tilt = 0): Word => [[x, y, x + len, y + tilt, x + len, y + 30 + tilt, x, y + 30], t, sure];
+  assert.deepEqual(board([w(10, 0, 150, '紅燒牛肉麵'), w(300, 2, 40, '150'), w(10, 60, 150, '榨菜肉絲麵'), w(300, 62, 40, '90'), w(10, 120, 150, '紅茶'), w(300, 122, 40, '25')])
+    .map(x => [x.n, x.p]), [['紅燒牛肉麵', 150], ['榨菜肉絲麵', 90]]);
+  // Two sizes: the smaller one, and said to be a start.
+  assert.deepEqual(board([w(10, 0, 100, '滷肉飯便當'), w(200, 0, 40, '80'), w(300, 0, 40, '100')]).map(x => [x.p, x.f]), [[80, 1]]);
+  // An unsure price, one with other words between, and two prices for one dish are left out.
+  assert.deepEqual(board([w(10, 0, 100, '蝦仁炒飯'), w(300, 0, 40, '90', 0.8)]), []);
+  assert.deepEqual(board([w(10, 0, 100, '蝦仁炒飯'), w(130, 0, 100, '加蛋'), w(300, 0, 40, '10')]), []);
+  assert.deepEqual(board([w(10, 0, 100, '蝦仁炒飯'), w(300, 0, 40, '90'), w(10, 90, 100, '蝦仁炒飯'), w(300, 90, 40, '110')]), []);
+});
+
+test('what a place without a menu serves: reviews, captions, its sign, its kind', () => {
+  const seen = { fid: '0x1:0x2', kinds: ['麵店'], reviews: 9, said: [['牛肉麵', 9], ['停車', 5], ['碗', 4]] as [string, number][], spent: {} };
+  assert.deepEqual(mealsOf('示範麵館', seen).map(x => [x.n, x.v]), [['牛肉麵', 9], ['麵', 0]].slice(0, 1));
+  assert.deepEqual(mealsOf('示範店', { ...seen, said: [] }).map(x => [x.n, x.v]), [['麵', -1]]);
+  assert.deepEqual(onSign('示範羊肉麵').map(x => x.n), ['羊肉麵']);
+  assert.deepEqual(paidFor([['點了牛肉炒飯', 80, '2026-09'], ['招牌乾麵從', 35, '2026-09'], ['排骨便當', 90, '2020-01']], '2026-12-30').map(x => [x.n, x.p, x.on]), [['牛肉炒飯', 80, '2026-09']]);
+  assert.deepEqual(plated(['帶骨紅燒牛肉麵', '示範麵館招牌', '牛肉麵與小菜'], '示範麵館').map(x => x.n), ['帶骨紅燒牛肉麵']);
 });

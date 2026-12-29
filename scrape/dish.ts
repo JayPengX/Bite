@@ -3,7 +3,7 @@
 // what is plainly a meal is ever offered, so an unsure line is 'other'.
 
 export type Kind = 'main' | 'share' | 'side' | 'drink' | 'dessert' | 'extra' | 'other';
-export type Style = 'rice' | 'noodle' | 'soup' | 'hotpot' | 'burger' | 'breakfast' | 'western' | 'japanese' | 'fried' | 'light' | 'set';
+export type Style = 'rice' | 'noodle' | 'soup' | 'hotpot' | 'burger' | 'breakfast' | 'western' | 'japanese' | 'fried' | 'light' | 'set' | 'snack';
 
 export const tidy = (s: string) =>
   String(s ?? '')

@@ -1,0 +1,70 @@
+# python scrape/photos.py [--minutes 110]: the words on photographed menus.
+# .cache/gmaps.jsonl says where a menu was photographed; each photo is read in
+# memory for its words and where they stand, and dropped. Only the words are
+# kept, a line a photo, in .cache/photos.jsonl: scrape/board.ts makes sense of
+# them. Best-known places first; it can stop and carry on.
+import json, logging, os, sys, time, urllib.request
+from multiprocessing import get_context
+
+AGENT = 'BiteMenuBot/0.1'
+OUT = '.cache/photos.jsonl'
+PER_SHOP = 1
+_engine = None
+
+def engine():
+    global _engine
+    if _engine is None:
+        logging.disable(50)
+        from rapidocr import RapidOCR
+        _engine = RapidOCR(params={'EngineConfig.onnxruntime.intra_op_num_threads': 1, 'EngineConfig.onnxruntime.inter_op_num_threads': 1, 'Global.use_cls': False})
+    return _engine
+
+def read(job):
+    fid, url, on = job
+    try:
+        req = urllib.request.Request(url.rsplit('=', 1)[0] + '=w1400-h1400', headers={'user-agent': AGENT})
+        with urllib.request.urlopen(req, timeout=25) as r:
+            body = r.read()
+    except urllib.error.HTTPError as e:
+        return {'fid': fid, 'url': url, 'on': on, 'bad': e.code}
+    except Exception:
+        return None
+    try:
+        r = engine()(body)
+    except Exception as e:
+        return {'fid': fid, 'url': url, 'on': on, 'bad': type(e).__name__}
+    if r.boxes is None:
+        return {'fid': fid, 'url': url, 'on': on, 'words': []}
+    # Four corners from the top left, clockwise: a photo is seldom straight.
+    return {'fid': fid, 'url': url, 'on': on, 'words': [[[int(v) for p in b for v in p], t, round(float(s), 2)] for b, t, s in zip(r.boxes, r.txts, r.scores)]}
+
+def jobs(done):
+    found = {}
+    if os.path.exists('.cache/gmaps.jsonl'):
+        for l in open('.cache/gmaps.jsonl', encoding='utf8'):
+            if not l.endswith('\n'): break
+            s = json.loads(l).get('seen')
+            if s and s.get('menus') and s['fid'] not in done:
+                # The newest photos of the menu, the first ones shown.
+                found[s['fid']] = (s['reviews'], sorted(s['menus'], key=lambda m: m[1], reverse=True)[:PER_SHOP])
+    return [(f, u, on) for f, (_, ms) in sorted(found.items(), key=lambda x: -x[1][0]) for u, on in ms]
+
+if __name__ == '__main__':
+    until = time.time() + 60 * float(sys.argv[sys.argv.index('--minutes') + 1] if '--minutes' in sys.argv else 110)
+    n = bad = 0
+    with get_context('spawn').Pool(max(1, (os.cpu_count() or 2) - 0)) as pool, open(OUT, 'a', encoding='utf8') as out:
+        while time.time() < until:
+            done = {json.loads(l)['fid'] for l in open(OUT, encoding='utf8') if l.endswith('\n')}
+            todo = jobs(done)[:400]
+            if not todo:
+                # The map may still be being read: look again shortly.
+                if '--follow' not in sys.argv: break
+                time.sleep(30); continue
+            for r in pool.imap_unordered(read, todo):
+                if r is None: bad += 1; continue
+                if r.get('bad') in (403, 429):
+                    print('refused', r['bad'], flush=True); sys.exit(1)
+                out.write(json.dumps(r, ensure_ascii=False) + '\n'); out.flush(); n += 1
+                if n % 200 == 0: print(time.strftime('%H:%M:%S'), n, 'photos', bad, 'failed', flush=True)
+                if time.time() > until: break
+    print('photos done:', n, 'read', bad, 'failed')

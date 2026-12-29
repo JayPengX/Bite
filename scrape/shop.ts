@@ -21,6 +21,14 @@ export interface Shop {
   until?: string;
   /** `h`: when this part of the menu is served, where the platform says. */
   menu?: { name: string; items: Line[]; h?: Hours[] }[];
+  /** No menu, but what a map's visitors say: how often each word, each spend per person. */
+  seen?: {
+    fid: string; kinds: string[]; reviews: number; said: [string, number][]; spent: Record<string, number>;
+    /** What photos are captioned; a dish and the price a review gives it, and when; photos of the menu, and when. */
+    plates?: string[]; paid?: [string, number, string][]; menus?: [string, string][];
+  };
+  /** Other places the same answer named: ones our map may lack. */
+  near?: { fid: string; name: string; at: [number, number]; kinds: string[] }[];
 }
 /** A notice that the shop has closed for good; a break with dates is not one,
  *  nor the end of a day (結束營業三十分鐘前, 每週一歇業). */
@@ -34,6 +42,8 @@ export interface Source {
   name: string;
   hosts: string[];
   gapMs: number;
+  /** Requests at once, where one at a time would take days. */
+  lanes?: number;
   /** Shops this source has; `linked` are the platform's own links on the map's places. */
   list(h: Http, linked: string[]): Promise<string[]>;
   read(h: Http, id: string, today: string): Promise<Shop | null>;

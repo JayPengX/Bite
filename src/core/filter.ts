@@ -15,11 +15,16 @@ export interface Want {
   avoid: TagName[];
   /** Also places known to be closed right now. */
   closed: boolean;
+  /** Only dishes with a price of their own. */
+  priced: boolean;
 }
-export const START: Want = { budget: null, radius: 1000, mode: 'any', avoid: [], closed: false };
+export const START: Want = { budget: null, radius: 1000, mode: 'any', avoid: [], closed: false, priced: false };
 
 /** After this many days a price is old: said so, and never good for a budget. */
 export const OLD_AFTER = 90;
+
+/** A photographed menu hangs on the wall longer than a web page stays the same. */
+export const SEEN_OLD_AFTER = 400;
 
 export interface Offer {
   key: string;
@@ -33,7 +38,7 @@ export interface Offer {
   old: boolean;
   url: string;
   /** Who the price is from. */
-  from: 'shop' | 'chain' | 'listing';
+  from: 'shop' | 'chain' | 'listing' | 'map';
 }
 
 const age = (on: string, today: string) => (Date.parse(today) - Date.parse(on)) / 86_400_000;
@@ -63,9 +68,9 @@ export function gather(shops: Shop[], chains: Map<string, ChainMenu>, sites: Map
       offers.push({
         key: `${chain ? chain.id : shop.id}|${dish.n}`, dish, shop, chain, away, on,
         open: dish.w === undefined ? open : servedAt(open, shop.w?.[dish.w], clock),
-        old: age(on, clock.date) > OLD_AFTER,
+        old: age(on, clock.date) > (dish.v !== undefined && dish.p ? SEEN_OLD_AFTER : OLD_AFTER),
         url: chain ? (dish.u ?? chain.url) : `${sites.get(shop.src) ?? ''}${shop.u ?? ''}`,
-        from: chain ? (chain.kind === 'official' ? 'chain' : 'listing') : 'shop'
+        from: chain ? (chain.kind === 'official' ? 'chain' : 'listing') : dish.v !== undefined ? 'map' : 'shop'
       });
     }
   };
@@ -86,7 +91,9 @@ export function gather(shops: Shop[], chains: Map<string, ChainMenu>, sites: Map
 export function fits(o: Offer, w: Want): boolean {
   return (
     o.away <= w.radius &&
-    (w.budget === null || (!o.old && o.dish.p <= w.budget)) &&
+    // No price of its own: what people spend there must fit, all of it.
+    (w.budget === null || (!o.old && (o.dish.p || (o.shop.r?.[1] ?? Infinity)) <= w.budget)) &&
+    (!w.priced || o.dish.p > 0) &&
     (w.closed || o.open.state !== 'closed') &&
     modeFits(o.shop.m, w.mode) &&
     !avoids(o.dish.t, w.avoid)
@@ -108,6 +115,7 @@ export function loosen(pool: Pool, w: Want, radii: number[], budgets: number[]):
     const more = budgets.find(b => b > w.budget! && count({ budget: b }));
     add({ budget: more ?? null }, more ? `預算到 $${more}` : '不限預算');
   }
+  if (w.priced) add({ priced: false }, '也看沒有標價的');
   if (!w.closed) add({ closed: true }, '也看現在休息的店');
   if (w.mode !== 'any') add({ mode: 'any' }, '內用、外帶都可以');
   if (w.avoid.length) add({ avoid: [] }, '先不管不想吃的');

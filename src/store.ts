@@ -27,7 +27,8 @@ export function read(raw: string | null): Saved {
       radius: [500, 1000, 2000, 4000].includes(w.radius) ? w.radius : START.radius,
       mode: ['any', 'in', 'out', 'del'].includes(w.mode) ? w.mode : 'any',
       avoid: list(w.avoid, v => typeof v === 'string'),
-      closed: w.closed === true
+      closed: w.closed === true,
+      priced: w.priced === true
     },
     meals: list<Meal>(j?.meals, v => typeof v?.dish === 'string' && typeof v?.on === 'string').slice(0, 60)
   };

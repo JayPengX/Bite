@@ -3,9 +3,10 @@
 // the platform and the id in its page's address).
 import type { Source } from '../shop.ts';
 import { dudoo } from './dudoo.ts';
+import { gmaps } from './gmaps.ts';
 import { ichef } from './ichef.ts';
 import { iding } from './iding.ts';
 import { quickclick } from './quickclick.ts';
 
 export const OFF = new Set<string>([]);
-export const SOURCES: Source[] = [ichef, dudoo, iding, quickclick].filter(s => !OFF.has(s.id));
+export const SOURCES: Source[] = [ichef, dudoo, iding, quickclick, gmaps].filter(s => !OFF.has(s.id));

@@ -1,5 +1,5 @@
 // Every outside read goes through here: one request at a time per host with a
-// gap between them, a time limit, only the hosts a source names, and a clear
+// gap between them (a source built for crowds may have more lanes), a time limit, only the hosts a source names, and a clear
 // state instead of a thrown error. A refusal ends that source's run: nothing
 // here retries round a block, changes who it says it is, or solves a challenge.
 
@@ -15,6 +15,8 @@ export interface Answer {
 export interface HttpOptions {
   hosts: string[];
   gapMs?: number;
+  /** How many requests at once; 1 unless the source says otherwise. */
+  lanes?: number;
   timeoutMs?: number;
   fetch?: typeof fetch;
   sleep?: (ms: number) => Promise<void>;
@@ -36,7 +38,8 @@ export function stateOf(status: number, body: string): State {
 export function httpFor(o: HttpOptions) {
   const get = o.fetch ?? fetch;
   const sleep = o.sleep ?? wait;
-  let last: Promise<unknown> = Promise.resolve();
+  const lanes: Promise<unknown>[] = Array.from({ length: o.lanes ?? 1 }, () => Promise.resolve());
+  let turn = 0;
   let stopped: State | null = null;
 
   const once = async (url: string, init: RequestInit): Promise<Answer> => {
@@ -78,8 +81,9 @@ export function httpFor(o: HttpOptions) {
       return stopped;
     },
     ask(url: string, init?: RequestInit): Promise<Answer> {
-      const next = last.then(() => run(url, init));
-      last = next.catch(() => {});
+      const lane = turn++ % lanes.length;
+      const next = lanes[lane].then(() => run(url, init));
+      lanes[lane] = next.catch(() => {});
       return next;
     }
   };

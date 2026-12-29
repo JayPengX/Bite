@@ -8,6 +8,8 @@ import { OFF } from './sources/index.ts';
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { chainDish, type Chain } from './chains.ts';
 import { readMenus } from './build.ts';
+import { readPlaces, type Place } from './said.ts';
+import { sameName } from './sources/gmaps.ts';
 import { SOURCES } from './sources/index.ts';
 import { tagsOf } from '../src/core/tags.ts';
 import { tileOf, type ChainMenu, type Shop, type Spot } from '../src/core/types.ts';
@@ -55,13 +57,28 @@ for (const c of (existsSync('data/chains.json') ? json('data/chains.json') : [])
   }
 }
 
+// The places with no menu, except those already here under some spelling.
+const mine = new Map<string, Shop[]>();
+for (const s of kept) mine.set(cell(s.at), [...(mine.get(cell(s.at)) ?? []), s]);
+const places = readPlaces().filter(p => !around(p.at).flatMap(c => mine.get(c) ?? []).some(s => metres(s.at, p.at) <= 150 && (sameName(s.n, p.n) || (s.chain && metres(s.at, p.at) < 60 && key(p.n).includes(key(chains.find(c => c.id === s.chain)!.name))))));
+const served = places.filter(p => p.d.length);
+
 rmSync(OUT, { recursive: true, force: true });
 for (const d of ['t', 'n']) mkdirSync(`${OUT}/${d}`, { recursive: true });
 const tiles = new Map<string, Shop[]>();
 for (const s of kept) tiles.set(tileOf(s.at), [...(tiles.get(tileOf(s.at)) ?? []), s]);
+const packed = new Map<string, Place[]>();
+for (const p of served) packed.set(tileOf(p.at), [...(packed.get(tileOf(p.at)) ?? []), p]);
+function pack(list: Place[]) {
+  const table = <T>() => { const at = new Map<string, number>(), all: T[] = []; return { all, of: (x: T) => { const k = JSON.stringify(x); if (!at.has(k)) at.set(k, all.push(x) - 1); return at.get(k)!; } }; };
+  const d = table<[string, Place['d'][0]['s'], number]>(), h = table<NonNullable<Place['h']>>(), on = table<string>();
+  const p = list.map(x => [x.n, x.at[0], x.at[1], x.c, on.of(x.on), x.h ? h.of(x.h) : -1, x.r ?? 0, ...x.d.flatMap(y => [d.of([y.n, y.s, tagsOf(y.n)]), y.v, y.p ? (y.f ? -y.p : y.p) : 0, y.on ? on.of(y.on) : -1])]);
+  return { d: d.all, h: h.all, on: on.all, p };
+}
 let big = 0;
-for (const [k, list] of tiles) {
-  const body = JSON.stringify({ shops: list });
+for (const k of new Set([...tiles.keys(), ...packed.keys()])) {
+  const list = tiles.get(k) ?? [];
+  const body = JSON.stringify({ shops: list, ...(packed.has(k) ? pack(packed.get(k)!) : {}) });
   big = Math.max(big, body.length);
   writeFileSync(`${OUT}/t/${k}.json`, body);
 }
@@ -69,7 +86,9 @@ for (const [k, list] of tiles) {
 const known = new Map<string, Shop[]>();
 for (const s of kept) known.set(cell(s.at), [...(known.get(cell(s.at)) ?? []), s]);
 const near = new Map<string, [string, number, number][]>();
-for (const f of json('.cache/food.json') as [string, number, number][]) {
+// Once Google has been read all through, a place it doesn't know has most likely closed.
+const others = places.length > 60_000 ? places.filter(p => !p.d.length).map(p => [p.n, ...p.at] as [string, number, number]) : (json('.cache/food.json') as [string, number, number][]);
+for (const f of others) {
   const at: [number, number] = [f[1], f[2]], k = key(f[0]);
   if (around(at).flatMap(c => known.get(c) ?? []).some(s => metres(s.at, at) < 200 && key(s.n).slice(0, 4) === k.slice(0, 4))) continue;
   near.set(tileOf(at), [...(near.get(tileOf(at)) ?? []), f]);
@@ -83,10 +102,11 @@ const dishes = kept.reduce((n, s) => n + (s.menu?.length ?? 0), 0);
 writeFileSync(`${OUT}/index.json`, JSON.stringify({
   built: today,
   map: readFileSync('.cache/overture.txt', 'utf8').trim(),
-  shops: kept.length,
+  shops: kept.length + served.length,
+  priced: kept.length,
   dishes,
-  sources: SOURCES.map(s => ({ id: s.id, name: s.name, site: `https://${s.hosts[0]}`, shops: kept.filter(k => k.src === s.id).length })),
-  tiles: [...tiles.keys()].sort(),
+  sources: SOURCES.map(s => ({ id: s.id, name: s.name, site: `https://${s.hosts[0]}`, shops: s.id === 'gmaps' ? served.length : kept.filter(k => k.src === s.id).length })),
+  tiles: [...new Set([...tiles.keys(), ...packed.keys()])].sort(),
   near: [...near.keys()].sort()
 }));
-console.log(`${kept.length} restaurants (${twice} listed twice), ${dishes} dishes, ${chains.length} chains, ${tiles.size} areas, largest ${(big / 1024).toFixed(0)} KB; ${near.size} areas of others`);
+console.log(`${served.length} places from Google (${places.length - served.length} with no dish), ${kept.length} restaurants (${twice} listed twice), ${dishes} dishes, ${chains.length} chains, ${tiles.size} areas, largest ${(big / 1024).toFixed(0)} KB; ${near.size} areas of others`);

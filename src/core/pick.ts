@@ -29,7 +29,9 @@ export function timely(s: Style, c: Clock): number {
 /** Prices most meals cost weigh the same; a feast is offered now and then. */
 export const comfort = (p: number) => (p < 60 ? 0.6 : p <= 280 ? 1 : p <= 450 ? 0.6 : p <= 800 ? 0.3 : 0.12);
 
-export const trust = (o: Offer) => (o.from === 'shop' ? 1 : o.from === 'chain' ? 0.6 : 0.45) * (o.old ? 0.4 : 1) * (o.open.state === 'unknown' ? 0.8 : 1);
+/** A dish with its price comes first; then one its guests name; a kind of food last. */
+const SAID = (v: number) => (v > 0 || v === -2 ? 0.35 : v === 0 ? 0.25 : 0.1);
+export const trust = (o: Offer) => (o.from === 'shop' ? 1 : o.from === 'chain' ? 0.6 : o.from === 'map' ? (o.dish.p ? (o.dish.v === -3 ? 0.8 : 0.55) : SAID(o.dish.v ?? -1)) : 0.45) * (o.old ? 0.4 : 1) * (o.open.state === 'unknown' ? 0.8 : 1);
 
 export function pick(offers: Offer[], seen: Seen, clock: Clock, radius: number, random: () => number = Math.random): Offer | null {
   const names = new Set([...seen.keys].map(k => plain(k.slice(k.indexOf('|') + 1))));
@@ -39,7 +41,9 @@ export function pick(offers: Offer[], seen: Seen, clock: Clock, radius: number, 
   const by = new Map<string, Offer[]>();
   for (const o of list) by.set(o.shop.id, [...(by.get(o.shop.id) ?? []), o]);
   const dish = (o: Offer) =>
-    comfort(o.dish.p) *
+    (o.dish.p ? comfort(o.dish.p) : o.shop.r ? comfort((o.shop.r[0] + o.shop.r[1]) / 2) : 0.8) *
+    // What more people talk about is the likelier order there.
+    (o.dish.v && !o.dish.p ? Math.sqrt(Math.max(1, Math.min(o.dish.v, 25))) / 3 : 1) *
     timely(o.dish.s, clock) *
     (o.dish.s === 'set' ? 0.5 : 1) *
     0.35 ** seen.styles.slice(-3).filter(s => s === o.dish.s).length *

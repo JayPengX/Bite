@@ -13,7 +13,7 @@ export const AVOID: [TagName, string][] = [
 const radius = (r: number) => (r < 1000 ? `${r} 公尺` : `${r / 1000} 公里`);
 
 export function wantWords(w: Want): string {
-  return [radius(w.radius), w.budget ? `$${w.budget} 內` : '不限價', w.mode === 'any' ? '' : MODES.find(m => m[0] === w.mode)![1], w.avoid.length ? `避開 ${w.avoid.length} 樣` : ''].filter(Boolean).join('・');
+  return [radius(w.radius), w.budget ? `$${w.budget} 內` : '不限價', w.priced ? '有標價' : '', w.mode === 'any' ? '' : MODES.find(m => m[0] === w.mode)![1], w.avoid.length ? `避開 ${w.avoid.length} 樣` : ''].filter(Boolean).join('・');
 }
 
 function sheet(title: string, ...body: Parameters<typeof h>[2][]): HTMLDialogElement {
@@ -47,6 +47,7 @@ export function filterSheet(want: Want, count: (w: Want) => number | null, done:
         w.avoid = (e.target as HTMLInputElement).checked ? [...w.avoid, id] : w.avoid.filter(a => a !== id);
         paint();
       } }), h('span', null, label)))), h('p.small', null, '只看菜名判斷，不代表沒有過敏原。有過敏請直接問店家。')),
+    h('label.switch', null, h('input', { type: 'checkbox', checked: w.priced, onchange: (e: Event) => { w.priced = (e.target as HTMLInputElement).checked; paint(); } }), h('span', null, '只看有標價的菜')),
     h('label.switch', null, h('input', { type: 'checkbox', checked: w.closed, onchange: (e: Event) => { w.closed = (e.target as HTMLInputElement).checked; paint(); } }), h('span', null, '也看現在休息的店')),
     h('div.foot', null, go)
   );
@@ -58,7 +59,7 @@ export function filterSheet(want: Want, count: (w: Want) => number | null, done:
 export function mealsSheet(meals: Meal[], clear: () => void) {
   const d = sheet('吃過的',
     h('p.small', null, '只存在這支手機。最近一週吃過的會少出現。'),
-    h('ul.meals', null, meals.map(m => h('li', null, h('b', null, m.dish), h('span', null, `${m.shop}・$${m.price}・${+m.on.slice(5, 7)}/${+m.on.slice(8, 10)}`)))),
+    h('ul.meals', null, meals.map(m => h('li', null, h('b', null, m.dish), h('span', null, `${m.shop}・${m.price ? `$${m.price}・` : ''}${+m.on.slice(5, 7)}/${+m.on.slice(8, 10)}`)))),
     h('button.quiet', { type: 'button', onclick: () => { d.close(); clear(); } }, '全部清掉'));
 }
 
@@ -70,7 +71,8 @@ export async function aboutSheet() {
   sheet('關於資料',
     facts,
     h('h3', null, '價格從哪裡來'),
-    h('p', null, 'Bite 定期讀取店家公開的點餐頁，只記菜名、價格、店名、地址、營業時間和日期。每一道都標出來源和讀到的日期。'),
+    h('p', null, '有線上點餐的店，Bite 讀店家自己的點餐頁，記下菜名、價格、店名、地址、營業時間和日期。每一道都標出來源和讀到的日期。'),
+    h('p', null, '沒有線上菜單的店，看 Google 地圖：評論常提到的菜、招牌上的菜，或店家的類型。這些菜沒有標價，只寫評論回報的每人消費，也可能已經換了菜單。評論內容和留言的人都不會存。'),
     h('p', null, '連鎖店用官網公告的全國價格；官網沒有列價的，用第三方整理的官方價，並標明查證日。超過 90 天的價格會提醒你，也不會用來符合預算。'),
     h('p', null, '「外送平台」的價格是店家自己在點餐頁列的，不含外送費和服務費。沒有列的就不顯示。'),
     list,
@@ -83,7 +85,7 @@ export async function aboutSheet() {
   );
   try {
     const [ix, chains] = await Promise.all([data.index(), data.chains()]);
-    facts.textContent = `${ix.built} 整理：${ix.shops.toLocaleString('en-US')} 家餐廳，其中獨立點餐頁有 ${ix.dishes.toLocaleString('en-US')} 道主餐。`;
+    facts.textContent = `${ix.built} 整理：${ix.shops.toLocaleString('en-US')} 家餐廳，其中 ${ix.priced.toLocaleString('en-US')} 家有菜單和價格。`;
     list.replaceChildren(
       ...ix.sources.map(s => h('li', null, link(s.site, s.name), h('span', null, `${s.shops.toLocaleString('en-US')} 家`))),
       ...chains.map(c => h('li', null, link(c.url, c.name), h('span', null, c.kind === 'official' ? '官網' : '好食物（第三方）'))));

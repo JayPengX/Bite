@@ -183,7 +183,7 @@ function next() {
   show(o, seen);
   now = o;
   result(o, list.length, round);
-  live.textContent = `${o.dish.n}，${o.dish.p} 元，${o.shop.n}`;
+  live.textContent = `${o.dish.n}，${o.dish.p ? `${o.dish.p} 元` : '沒有標價'}，${o.shop.n}`;
 }
 
 function waiting() {
@@ -223,12 +223,22 @@ function tune() {
 // The dish ──────────────────────────────────────────────────────────────────
 
 const STYLE: Record<string, string> = {
-  rice: '飯', noodle: '麵', soup: '湯餃羹', hotpot: '鍋物', burger: '漢堡三明治', breakfast: '早餐', western: '西式', japanese: '日式', fried: '炸物', light: '輕食', set: '套餐'
+  rice: '飯', noodle: '麵', soup: '湯餃羹', hotpot: '鍋物', burger: '漢堡三明治', breakfast: '早餐', western: '西式', japanese: '日式', fried: '炸物', light: '輕食', set: '套餐', snack: '小吃'
 };
 const day = (s: string) => `${+s.slice(5, 7)}/${+s.slice(8, 10)}`;
+const spend = ([lo, hi]: [number, number]) => (lo <= 1 ? `$${hi.toLocaleString('en-US')} 以內` : `$${lo.toLocaleString('en-US')}–${hi.toLocaleString('en-US')}`);
+/** Why Bite thinks a place with no menu serves this. */
+const saidBy = (o: Offer) => {
+  const v = o.dish.v ?? -1;
+  const seen = `${o.on.slice(0, 4)}/${+o.on.slice(5, 7)}`;
+  if (v === -3) return `顧客 ${seen} 拍的菜單。現在的價格以店裡為準`;
+  if (v === -4) return `顧客 ${seen} 在 Google 評論寫的價格。現在的以店裡為準`;
+  return v === -2 ? 'Google 地圖上有這道的照片' : v > 0 ? `Google 評論有 ${v.toLocaleString('en-US')} 則提到這道` : v === 0 ? '店名就寫著這道' : 'Google 地圖上寫的餐廳類型';
+};
 const PRICE_FROM: Record<Offer['from'], (o: Offer) => string> = {
   shop: o => `店家線上點餐價，${day(o.on)} 讀到`,
   chain: o => `官網公告價，${day(o.on)} 讀到。各分店可能不同`,
+  map: o => (o.dish.p ? saidBy(o) : `${saidBy(o)}，${day(o.on)} 讀到。菜單和價格請到店裡確認`),
   listing: o => `${o.chain!.via.replace('（第三方）', '')}整理的官方價，${day(o.on)} 查證。各分店可能不同`
 };
 
@@ -237,6 +247,8 @@ export function mapLink(name: string, at: LatLng, address?: string): string {
     ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${name} ${address}`)}`
     : `https://www.google.com/maps/search/${encodeURIComponent(name)}/@${at[0]},${at[1]},17z`;
 }
+
+const mapOf = (o: Offer) => (o.from === 'map' ? o.url : mapLink(o.shop.n, o.shop.at, o.shop.a));
 
 // A long name breaks between words, never inside one: 咖哩雞肉飯 / (無配菜).
 const words = 'Segmenter' in Intl ? new Intl.Segmenter('zh-TW', { granularity: 'word' }) : null;
@@ -276,8 +288,10 @@ function result(o: Offer, count: number, round: boolean) {
     h('div.said', null,
     h('p.kind', null, STYLE[o.dish.s] ?? '主餐'),
     h(`h1.dish.${size}`, { tabIndex: -1 }, ...byWord(o.dish.n)),
-    h('p.price', null, h('span', null, 'NT$'), h('b', null, o.dish.p.toLocaleString('en-US')), o.dish.f && h('span', null, '起')),
-    h('p.source', { className: o.old ? 'source old' : 'source' }, o.old ? `這是 ${day(o.on)} 的價格，現在可能不同。` : '', PRICE_FROM[o.from](o)),
+    o.dish.p
+      ? h('p.price', null, h('span', null, 'NT$'), h('b', null, o.dish.p.toLocaleString('en-US')), o.dish.f && h('span', null, '起'))
+      : h('p.price.about', null, o.shop.r ? [h('span', null, '每人約'), h('b', null, spend(o.shop.r))] : h('span', null, '沒有標價')),
+    h('p.source', { className: o.old ? 'source old' : 'source' }, o.old && o.dish.p ? (o.from === 'map' ? '這個價格有點久了。' : `這是 ${day(o.on)} 的價格，現在可能不同。`) : '', PRICE_FROM[o.from](o)),
     c && h('section.pair', { 'aria-label': '店裡和外送平台的價格' },
       h('div', null, h('span', null, '店家點餐'), h('b', null, `$${c.store}`)),
       h('div', null, h('span', null, '外送平台'), h('b', null, `$${c.delivery}`)),
@@ -291,8 +305,8 @@ function result(o: Offer, count: number, round: boolean) {
       mode && h('p.mode', null, mode)
     ),
     h('div.links', null,
-      h('a', { href: mapLink(o.shop.n, o.shop.at, o.shop.a), target: '_blank', rel: 'noopener noreferrer' }, icon('map'), '地圖'),
-      h('a', { href: o.url, target: '_blank', rel: 'noopener noreferrer' }, icon('out'), o.from === 'shop' ? '菜單和點餐' : '價格來源')
+      h('a', { href: mapOf(o), target: '_blank', rel: 'noopener noreferrer' }, icon('map'), '地圖'),
+      o.from !== 'map' && h('a', { href: o.url, target: '_blank', rel: 'noopener noreferrer' }, icon('out'), o.from === 'shop' ? '菜單和點餐' : '價格來源')
     )
   );
   const act = h('div.act', null,
@@ -318,7 +332,7 @@ function take(o: Offer, slip: HTMLElement, act: HTMLElement) {
       save(saved);
       next();
     } }, '再想想'),
-    h('a.main', { href: mapLink(o.shop.n, o.shop.at, o.shop.a), target: '_blank', rel: 'noopener noreferrer' }, icon('map'), h('span', null, '怎麼去'))
+    h('a.main', { href: mapOf(o), target: '_blank', rel: 'noopener noreferrer' }, icon('map'), h('span', null, '怎麼去'))
   );
   live.textContent = `記下了：${o.dish.n}`;
 }
@@ -330,7 +344,7 @@ async function nothing() {
   now = null;
   const mine = visit, at = here.at;
   const list = h('ul.others');
-  const more = h('section.near', { hidden: true }, h('h2', null, '附近的餐廳'), h('p', null, '這些店 Bite 沒有菜單，價格和營業時間請自己確認。'), list);
+  const more = h('section.near', { hidden: true }, h('h2', null, '附近的餐廳'), h('p', null, '這些店 Bite 不知道賣什麼，先看看地圖再去。'), list);
   const ways = h('div.ways');
   const paint = () => {
     const found = loosen(pool!, saved.want, RADII.filter(r => r <= ready), BUDGETS);
@@ -338,7 +352,7 @@ async function nothing() {
     return found.length;
   };
   screen('meal', top(),
-    h('div.empty', { role: 'status' }, h('h1', null, '這裡沒有符合的'), h('p', null, `${wantWords(saved.want)}，找不到菜單上有價格的主餐。`), ways),
+    h('div.empty', { role: 'status' }, h('h1', null, '這裡沒有符合的'), h('p', null, `${wantWords(saved.want)}，找不到適合的主餐。`), ways),
     more);
   paint();
   try {

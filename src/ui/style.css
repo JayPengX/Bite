@@ -92,6 +92,8 @@ footer nav { display: flex; gap: 1.25rem; }
 .dish.long { font-size: calc(var(--t1) * 0.62); line-height: 1.25; }
 .price { position: relative; display: flex; align-items: baseline; gap: 0.25rem; color: var(--red); font-weight: 700; }
 .price b { font-size: 2.125rem; line-height: 1.1; font-weight: 800; font-variant-numeric: tabular-nums; letter-spacing: -0.02em; }
+.price.about { color: var(--ink); }
+.price.about b { font-size: 1.625rem; }
 .source { font-size: var(--t4); color: var(--soft); margin-top: 0.25rem; }
 .source.old { color: var(--warn); }
 .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 0.125rem 1rem; background: var(--well); border-radius: 10px; padding: 0.75rem 1rem; margin-top: 1rem; }
