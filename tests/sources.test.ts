@@ -80,7 +80,7 @@ test('a pin outside Taiwan is no pin', () => {
   assert.deepEqual(spotOf('25.0000012', '121.5'), [25, 121.5]);
 });
 
-test('a shop with every way of ordering switched off has stopped', () => {
+test('a shop with every way of ordering switched off is left out', () => {
   const off = [{ weekday: '週一 ~ 週日', hour: ['店休'] }], on = [{ weekday: '週一 ~ 週日', hour: ['06:30 ~ 13:30'] }];
   assert.equal(idingShut({ store: on, to_go: off, dine_in: off }), true);
   assert.equal(idingShut({ store: on, to_go: on, dine_in: off }), false);

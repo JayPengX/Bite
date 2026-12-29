@@ -19,7 +19,7 @@ export const idingAway = (d: any): { until?: string } => {
 };
 
 // Opening hours are posted, but takeaway, dine-in and delivery are all off every
-// day: the shop has stopped, whatever its door hours say.
+// day. Closed or only gone from iDing, its page shows no menu to check a price on.
 export const idingShut = (hours: any): boolean => {
   const ways = Object.entries(hours ?? {}).filter(([k]) => k !== 'store').map(([, rows]) => idingHours(rows as any[]));
   return ways.length > 0 && ways.every(w => !w.length);
