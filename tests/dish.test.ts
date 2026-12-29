@@ -41,6 +41,8 @@ test('the dish is named without the menu’s numbers, marks and small print', ()
   assert.equal(name('泰式炒河粉(豬肉) ผัดซีอิ๊วหมู'), '泰式炒河粉(豬肉)');
   assert.equal(name('VEGETABLE KORMA 蔬菜咖哩飯'), '蔬菜咖哩飯');
   assert.equal(name('1A_時蔬鮮菇義大利麵'), '時蔬鮮菇義大利麵');
+  assert.equal(name('5號餐 無骨雞腿排飯'), '無骨雞腿排飯');
+  assert.equal(name('【外】泰式炒泡麵'), '泰式炒泡麵');
   assert.equal(name('[特餐3.]雞排吐司'), '雞排吐司');
   assert.equal(name('椰香咖哩雞飯(蛋改太陽荷包蛋)'), '椰香咖哩雞飯');
   assert.equal(name('Quesadilla-黃金起司烤餅'), 'Quesadilla-黃金起司烤餅');
