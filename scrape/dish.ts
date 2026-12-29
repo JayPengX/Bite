@@ -20,7 +20,8 @@ export const dishName = (s: string) => {
   for (let i = 0; i < 3; i++)
     n = n
       .replace(/^(?:[【[(〔<《「](?:新品?|new|熱銷|推薦|人氣|招牌推薦|限定|必點|店長推薦|主廚推薦|內用|外帶|外送|自取|單點|套餐|季節限定|冬季限定|期間限定)[^】\])〕>》」]{0,6}[】\])〕>》」])\s*/i, '')
-      .replace(/^(?:[A-Za-z]{0,2}\d{1,3}\s*[._、:)-]\s*|[A-Z]{1,2}\d{1,3}\s+|\d{1,2}\s+(?=\p{Script=Han})|[A-Za-z]\s*[._、:]\s*(?=\p{Script=Han})|(?:new|hot)!?\s+|[-*#•·.~_/|+]+\s*)/iu, '')
+      .replace(/^[[【(（](?:特餐|套餐|[A-Z])?\s*[A-Z\d]{1,2}\.?[\]】)）]\s*/i, '')
+      .replace(/^(?:[A-Za-z]{0,2}\d{1,3}[A-Z]?\s*[._、:)-]\s*|[A-Z]{1,2}\d{1,3}\s+|\d{1,2}\s+(?=\p{Script=Han})|[A-Za-z]\s*[._、:]\s*(?=\p{Script=Han})|(?:new|hot)!?\s+|[-*#•·.~_/|+]+\s*)/iu, '')
       .replace(/^(?:[A-Z]{1,3}|單點?|套餐|外帶|內用|外送|自取|新品?)\s*[-_－–]\s*/, '')
       .replace(/^[(（](?:單|鍋|單點|外帶|內用|外送|自取)[)）]\s*/, '')
       .replace(/^\d{1,2}(?=\p{Script=Han})(?!\d*(?:吋|寸|人|入|顆|粒|隻|支|片|塊|號|份|兩|種|色|寶|件|層|道|小時|分|年|月|日|種))/u, '')
@@ -28,20 +29,34 @@ export const dishName = (s: string) => {
   return n
     .replace(/^[(（]\d{1,3}[)）]\s*/, '')
     // What comes with it and other small print is the menu's, not the dish's name.
-    .replace(/\s*[(（【\[][^)）】\]]*(?:內含|附|含|可選|選一|任選|需等|現金價|原價|限量|new|預訂|套餐價|同價|分鐘|搭配|建議)[^)）】\]]*[)）】\]]?/gi, '')
+    .replace(/\s*[(（【\[][^)）】\]]*(?:內含|附|含|可選|選一|任選|需等|現金價|原價|限量|new|預訂|套餐價|同價|分鐘|搭配|建議|提供|優惠|特價|加贈|改成?)[^)）】\]]*[)）】\]]?/gi, '')
     .replace(/\s*[-_.·/|]+$/, '')
     .trim();
 };
 
 // 泰東北雞腿飯 Roasted Chicken Rice, 매일김밥/每日飯捲: the Chinese name is enough.
+const han = (s: string) => (s.match(/\p{Script=Han}/gu) ?? []).length;
+const KANA = /[\p{Script=Hiragana}\p{Script=Katakana}]{2}/u;
+// More than one foreign word: a translation. A single one (Taco, Quesadilla) may be the dish.
+const TWO_WORDS = /[a-z][\s&,'’-]+\S|[a-z][A-Z]|^[^A-Za-z]*$/;
 const chinese = (n: string) => {
   const parts = n.split(/\s*[/|｜│]\s*/);
-  const han = (s: string) => (s.match(/\p{Script=Han}/gu) ?? []).length;
-  if (parts.length > 1 && parts.some(p => han(p) >= 3) && parts.some(p => !han(p))) n = parts.filter(p => han(p)).join('/');
-  return han(n) >= 3 ? n.replace(/(?<=[\p{Script=Han})）])[A-Z][a-z]+(?:\s+[A-Za-z&',-]+)+$/u, '').replace(/^[\p{Script=Hangul}\p{Script=Thai}][^\p{Script=Han}]*(?=\p{Script=Han})/u, '').replace(/\s*[(（][A-Za-z][A-Za-z0-9 '’&,.:/+-]{3,}[)）]$/, '').replace(/\s+[A-Za-z][A-Za-z0-9 '’&,.:/+-]{4,}$/, '').replace(/[(（][^)）]*$/, '').replace(/(?<=\p{Script=Han})\s*[\p{Script=Hangul}\p{Script=Thai}][\p{Script=Hangul}\p{Script=Thai}\s]*$/u, '').trim() : n;
+  if (parts.some(p => han(p) >= 3 && !KANA.test(p)) && parts.some(p => !han(p) || KANA.test(p))) n = parts.filter(p => han(p) && !KANA.test(p)).join('/');
+  if (han(n) < 3) return n;
+  const tail = n.match(/^(.*[\p{Script=Han})）])\s*([^\p{Script=Han}()（）【】\[\]]{8,})$/u);
+  if (tail && han(tail[1]) >= 3 && /\p{L}{2}/u.test(tail[2]) && !/\d/.test(tail[2]) && (TWO_WORDS.test(tail[2]) || /\)\s*$/.test(tail[1]) === false && / /.test(n[tail[1].length] ?? ''))) n = tail[1];
+  const head = n.match(/^([^\p{Script=Han}\d()（）【】\[\]]{8,})(\p{Script=Han}.*)$/u);
+  if (head && /飯|麵|堡|餅|鍋|咖哩|捲|排|湯|餃/.test(head[2]) && han(head[2]) >= 3 && TWO_WORDS.test(head[1].trim().toLowerCase())) n = head[2];
+  return n
+    .replace(/^[\p{Script=Hangul}\p{Script=Thai}][^\p{Script=Han}]*(?=\p{Script=Han})/u, '')
+    .replace(/\s*[(（][A-Za-z][A-Za-z0-9 '’&,.:/+-]{3,}[)）]$/, '')
+    .replace(/(?:\s+\d{1,2})?\s+[A-Za-z][A-Za-z0-9 '’&,.:/+-]{4,}$/, '')
+    .replace(/[(（][^)）]*$/, '')
+    .replace(/(?<=\p{Script=Han})\s*[\p{Script=Hangul}\p{Script=Thai}][\p{Script=Hangul}\p{Script=Thai}\s]*$/u, '')
+    .trim();
 };
 
-const NOT_FOOD = /[g克]\s*[±+]|袋裝|貓飯|狗飯|\d{8}|微波|調理包|即食包|泡麵碗|\d+入裝|提袋|袋子|塑膠袋|紙袋|購物袋|保溫袋|保冷袋|餐具|餐盒費|紙盒|湯匙|吸管|筷子|訂金|定金|服務費|清潔費|開瓶費|包場|包廂|場地|低消|最低消費|運費|外送費|補差價|差額|押金|會員|儲值|禮券|禮盒|伴手禮|商品卡|兌換|折扣|折價|優惠券|票券|門票|入場|課程|體驗|周邊|馬克杯|隨行杯|環保杯|保溫杯|T恤|帽子|貼紙|海報|明信片|鑰匙圈|公仔|蠟燭|香氛|花束|咖啡豆|濾掛|掛耳|耳掛|茶包|茶葉|半磅|一磅|\d+\s*(?:g|公克|克)\s*(?:包|罐|袋|裝)|冷凍|真空|宅配|團購|年菜|料理包|調理包|醬包|罐裝|整箱|一箱|created by system|測試|請勿|勿點|備註|僅供|停售|完售|公休|設定用|勿上架|純瀏覽|寵物|毛小孩|狗狗|貓咪|員工|加班/i;
+const NOT_FOOD = /[g克]\s*[±+]|袋裝|[1-9]\d入|貓飯|狗飯|\d{8}|微波|調理包|即食包|泡麵碗|\d+入裝|提袋|袋子|塑膠袋|紙袋|購物袋|保溫袋|保冷袋|餐具|餐盒費|紙盒|湯匙|吸管|筷子|訂金|定金|服務費|清潔費|開瓶費|包場|包廂|場地|低消|最低消費|運費|外送費|補差價|差額|押金|會員|儲值|禮券|禮盒|伴手禮|商品卡|兌換|折扣|折價|優惠券|票券|門票|入場|課程|體驗|周邊|馬克杯|隨行杯|環保杯|保溫杯|T恤|帽子|貼紙|海報|明信片|鑰匙圈|公仔|蠟燭|香氛|花束|咖啡豆|濾掛|掛耳|耳掛|茶包|茶葉|半磅|一磅|\d+\s*(?:g|公克|克)\s*(?:包|罐|袋|裝)|冷凍|真空|宅配|團購|年菜|料理包|調理包|醬包|罐裝|整箱|一箱|created by system|測試|請勿|勿點|備註|僅供|停售|完售|公休|設定用|勿上架|純瀏覽|寵物|毛小孩|狗狗|貓咪|員工|加班/i;
 const EXTRA = /^(?:加(?!拿大|州|勒比)|換|改|升級|免|不要|續|補|另加|外加|\+|(?:去|少|多)(?:冰|糖|飯|麵|辣|醬|蔥|菜|蛋|肉))|加購|加點|加價|加料|加量|加大|加飯|加麵|加蛋$|升級|續碗|續杯|配料|沾醬|醬料|抹醬|湯底|鍋底|口味選|單加|另購|選配|飯量|辣度|甜度/;
 const SHARE = /(?:[2-9]|1\d|[二兩雙三四五六七八九十])\s*(?:人|位)|雙人|情侶|家庭|全家|分享|拼盤|共享|共鍋|合菜|桌菜|派對|歡聚|團體|聚餐|宴|桶餐|全雞|整隻|全鴨|烤全|大份量|盤菜/;
 const PER_UNIT = /肉片$|(?<!拌|炒)肉盤$|\/\s*(?:顆|粒|個|串|片|隻|支|兩|斤|100\s*g)|單顆|一顆|每顆|時價|秤重/;
@@ -91,7 +106,7 @@ export function readDish(rawName: string, rawArea: string, price: number, type =
   const is = (kind: Kind, style?: Style): Read => ({ name, kind, ...(style ? { style } : {}) });
   if (!name || name.length > 26 || !/[\p{L}]/u.test(name)) return is('other');
   // A section's title, or a box of anything.
-  if (/系列$|類$/.test(name) || /^(?:餐盒|便當|套餐|飯|麵|主食|主餐|鍋物?|飯類|麵類|排餐|早餐|早午餐|漢堡|吐司|簡餐|定食)$/.test(name)) return is('other');
+  if (/系列$|類$/.test(name) || /^[A-Z\d]?\s*套?餐\s*[-(（]/.test(name) || /^(?:餐盒|便當|套餐|飯|麵|主食|主餐|鍋物?|飯類|麵類|排餐|早餐|早午餐|漢堡|吐司|簡餐|定食)$/.test(name)) return is('other');
   if (NOT_FOOD.test(name) || /袋|周邊|商品|咖啡豆|禮盒|冷凍|宅配|年菜|預訂|預購|零售|超市|優惠價|勿點|勿上架|勿下單|created by/i.test(area)) return is('other');
   if (EXTRA.test(name) || /加購|加點|加價|配料|升級|沾醬|醬料|抹醬|^醬/.test(area)) return is('extra');
   // The dish without its bracketed notes: 牛肉麵(附小菜) is a noodle, not a side.
