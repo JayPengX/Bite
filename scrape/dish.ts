@@ -16,7 +16,7 @@ export const tidy = (s: string) =>
 
 // A leading number, a letter code or a mark (A1., 03_, 【新品】, NEW!) is the shop's own order, not the dish.
 export const dishName = (s: string) => {
-  let n = tidy(s).replace(/^[:：][^:：]{1,8}[:：]\s*/, '').replace(/^\d{3}\s*(?=\p{Script=Han})/u, '').replace(/[@＠]$/, '');
+  let n = tidy(s).replace(/^[:：][^:：]{1,8}[:：]\s*/, '').replace(/^\d{3}\s*(?=\p{Script=Han})/u, '').replace(/^[@＠]|[@＠]$/g, '').replace(/^top\s*\d+[.．、]?\s*/i, '');
   for (let i = 0; i < 3; i++)
     n = n
       .replace(/^(?:[【[(〔<《「](?:新品?|new|熱銷|推薦|人氣|招牌推薦|限定|必點|店長推薦|主廚推薦|內用|外帶|外送|自取|單點|套餐|季節限定|冬季限定|期間限定)[^】\])〕>》」]{0,6}[】\])〕>》」])\s*/i, '')
@@ -38,7 +38,7 @@ const chinese = (n: string) => {
   const parts = n.split(/\s*[/|｜│]\s*/);
   const han = (s: string) => (s.match(/\p{Script=Han}/gu) ?? []).length;
   if (parts.length > 1 && parts.some(p => han(p) >= 3) && parts.some(p => !han(p))) n = parts.filter(p => han(p)).join('/');
-  return han(n) >= 3 ? n.replace(/^[\p{Script=Hangul}\p{Script=Thai}][^\p{Script=Han}]*(?=\p{Script=Han})/u, '').replace(/\s*[(（][A-Za-z][A-Za-z0-9 '’&,.:/+-]{3,}[)）]$/, '').replace(/\s+[A-Za-z][A-Za-z0-9 '’&,.:/+-]{4,}$/, '').replace(/[(（][^)）]*$/, '').replace(/(?<=\p{Script=Han})\s*[\p{Script=Hangul}\p{Script=Thai}][\p{Script=Hangul}\p{Script=Thai}\s]*$/u, '').trim() : n;
+  return han(n) >= 3 ? n.replace(/(?<=[\p{Script=Han})）])[A-Z][a-z]+(?:\s+[A-Za-z&',-]+)+$/u, '').replace(/^[\p{Script=Hangul}\p{Script=Thai}][^\p{Script=Han}]*(?=\p{Script=Han})/u, '').replace(/\s*[(（][A-Za-z][A-Za-z0-9 '’&,.:/+-]{3,}[)）]$/, '').replace(/\s+[A-Za-z][A-Za-z0-9 '’&,.:/+-]{4,}$/, '').replace(/[(（][^)）]*$/, '').replace(/(?<=\p{Script=Han})\s*[\p{Script=Hangul}\p{Script=Thai}][\p{Script=Hangul}\p{Script=Thai}\s]*$/u, '').trim() : n;
 };
 
 const NOT_FOOD = /[g克]\s*[±+]|袋裝|貓飯|狗飯|\d{8}|微波|調理包|即食包|泡麵碗|\d+入裝|提袋|袋子|塑膠袋|紙袋|購物袋|保溫袋|保冷袋|餐具|餐盒費|紙盒|湯匙|吸管|筷子|訂金|定金|服務費|清潔費|開瓶費|包場|包廂|場地|低消|最低消費|運費|外送費|補差價|差額|押金|會員|儲值|禮券|禮盒|伴手禮|商品卡|兌換|折扣|折價|優惠券|票券|門票|入場|課程|體驗|周邊|馬克杯|隨行杯|環保杯|保溫杯|T恤|帽子|貼紙|海報|明信片|鑰匙圈|公仔|蠟燭|香氛|花束|咖啡豆|濾掛|掛耳|耳掛|茶包|茶葉|半磅|一磅|\d+\s*(?:g|公克|克)\s*(?:包|罐|袋|裝)|冷凍|真空|宅配|團購|年菜|料理包|調理包|醬包|罐裝|整箱|一箱|created by system|測試|請勿|勿點|備註|僅供|停售|完售|公休|設定用|勿上架|純瀏覽|寵物|毛小孩|狗狗|貓咪|員工|加班/i;
@@ -86,7 +86,7 @@ export const channelOf = (rawName: string, rawArea: string): Channel => {
 export interface Read { name: string; kind: Kind; style?: Style }
 
 export function readDish(rawName: string, rawArea: string, price: number, type = 'item'): Read {
-  const name = chinese(dishName(rawName));
+  const name = chinese(dishName(chinese(tidy(rawName))));
   const area = tidy(rawArea);
   const is = (kind: Kind, style?: Style): Read => ({ name, kind, ...(style ? { style } : {}) });
   if (!name || name.length > 26 || !/[\p{L}]/u.test(name)) return is('other');

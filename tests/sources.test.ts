@@ -28,7 +28,7 @@ test('dudoo: deleted, member-only and till-only lines stay out; sizes stay apart
 test('iDing: hidden and platform lines stay out; week ranges are read', () => {
   const m = idingMenu({ data: {
     categories: [{ index: 1, name: '漢堡' }, { index: 2, name: '藏', hidden: true }],
-    entrees: [{ name: '示範堡', price: 60, category_index: 1 }, { name: '藏起來', price: 1, category_index: 2 }, { name: '平台用', price: 80, category_index: 1, delivery_platform_item: true }]
+    entrees: [{ name: '示範堡', price: 60, category_index: 1 }, { name: '藏起來', price: 1, category_index: 2 }, { name: '只搭套餐', price: 55, category_index: 1, combo_only: 1 }, { name: '平台用', price: 80, category_index: 1, delivery_platform_item: true }]
   } });
   assert.deepEqual(m, [{ name: '漢堡', items: [{ name: '示範堡', price: 60 }] }]);
   assert.deepEqual(daysIn('週一 ~ 週四'), [1, 2, 3, 4]);

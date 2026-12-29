@@ -18,7 +18,7 @@ export const idingMenu = (m: any) => {
   const out = new Map<string, any[]>();
   for (const e of d?.entrees ?? []) {
     const c: any = area.get(e.category_index);
-    if (!c || c.hidden || c.disabled || e.hidden || e.disabled || e.store_only || e.delivery_platform_item) continue;
+    if (!c || c.hidden || c.disabled || e.hidden || e.disabled || e.store_only || e.combo_only || e.delivery_platform_item) continue;
     out.set(c.name, [...(out.get(c.name) ?? []), { name: e.name, price: Number(e.price) }]);
   }
   return [...out].map(([name, items]) => ({ name, items }));
