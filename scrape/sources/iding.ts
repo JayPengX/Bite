@@ -18,6 +18,13 @@ export const idingAway = (d: any): { until?: string } => {
   return ends.length ? { until: new Date(Math.max(...ends) + 8 * 3_600_000).toISOString().slice(0, 10) } : {};
 };
 
+// Opening hours are posted, but takeaway, dine-in and delivery are all off every
+// day: the shop has stopped, whatever its door hours say.
+export const idingShut = (hours: any): boolean => {
+  const ways = Object.entries(hours ?? {}).filter(([k]) => k !== 'store').map(([, rows]) => idingHours(rows as any[]));
+  return ways.length > 0 && ways.every(w => !w.length);
+};
+
 export const idingMenu = (m: any) => {
   const d = m?.data ?? m;
   const area = new Map((d?.categories ?? []).map((c: any) => [c.index, c]));
@@ -53,6 +60,7 @@ export const iding: Source = {
     if (a.status === 400 || a.state === 'missing') return { id, at, url, gone: true };
     const d = parsed(a.body);
     if (a.state !== 'ok' || !d) return null;
+    if (idingShut(d.business_hour)) return { id, at, url, gone: true };
     const m = await h.ask(`${SITE}/api/stores/menus?identifier=${id}&order_type=0`);
     if (m.status === 400) return { id, at, url, gone: true };
     if (m.state !== 'ok') return null;

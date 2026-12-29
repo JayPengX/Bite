@@ -4,7 +4,7 @@ import { readBurgerKing, readListing, readLouisa, readMercuries, readSushiro } f
 import { daysIn, shutDown, spotOf } from '../scrape/shop.ts';
 import { dudooHours, dudooMenu } from '../scrape/sources/dudoo.ts';
 import { ichef, ichefHours, shopIds } from '../scrape/sources/ichef.ts';
-import { idingAway, idingHours, idingMenu } from '../scrape/sources/iding.ts';
+import { idingAway, idingHours, idingMenu, idingShut } from '../scrape/sources/iding.ts';
 import { quickMenu } from '../scrape/sources/quickclick.ts';
 
 test('dudoo: deleted, member-only and till-only lines stay out; sizes stay apart', () => {
@@ -78,4 +78,12 @@ test('the listing site: a price keeps the day it was checked, 起 stays 起, no 
 test('a pin outside Taiwan is no pin', () => {
   assert.equal(spotOf('0', '0'), undefined);
   assert.deepEqual(spotOf('25.0000012', '121.5'), [25, 121.5]);
+});
+
+test('a shop with every way of ordering switched off has stopped', () => {
+  const off = [{ weekday: '週一 ~ 週日', hour: ['店休'] }], on = [{ weekday: '週一 ~ 週日', hour: ['06:30 ~ 13:30'] }];
+  assert.equal(idingShut({ store: on, to_go: off, dine_in: off }), true);
+  assert.equal(idingShut({ store: on, to_go: on, dine_in: off }), false);
+  assert.equal(idingShut({ store: on, delivery: on }), false);
+  assert.equal(idingShut({ store: on }), false);
 });
