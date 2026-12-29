@@ -10,6 +10,8 @@ export const tidy = (s: string) =>
     .normalize('NFKC')
     .replace(/[\p{Extended_Pictographic}\u{FE0F}\u{200B}-\u{200D}\u{27C0}-\u{27EF}\u{2900}-\u{297F}★☆✰✦✧❖▪◎※♪~～◆◇■□●○▲△▼▽※♥♡✿❤]/gu, '')
     .replace(/[\p{Cc}\p{Cf}]/gu, '')
+    // Some shops write their phone number into their name. Bite never keeps one.
+    .replace(/(?:電話|手機|tel)?[:：.]?\s*(?<!\d)(?:\(?0[2-8]\d?\)?[-\s]?\d{3,4}[-\s]?\d{4}|\(?0[2-8]\d?\)?[-\s]\d{6,8}|09\d\d[-\s]?\d{3}[-\s]?\d{3})(?!\d)/gi, '')
     .replace(/[(（]{2,}/g, '(').replace(/[)）]{2,}/g, ')')
     .replace(/\s+/g, ' ')
     .trim();

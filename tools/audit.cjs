@@ -15,7 +15,7 @@ const own = shops.filter(s => !s.chain && !skip.includes(s.src)).flatMap(s => s.
 const listed = chains.flatMap(c => c.menu.map(d => ({ d, url: d.u ?? c.url, who: c.name, site: new URL(d.u ?? c.url).hostname })));
 const draw = (xs, n) => Array.from({ length: n }, () => xs.splice(Math.floor(random() * xs.length), 1)[0]);
 const all = [...draw(own, Math.round(count * 0.8)), ...draw(listed, Math.round(count * 0.2))];
-const fold = s => s.normalize('NFKC').replace(/\n+/g, '¶').replace(/[\s()（）]/g, '').toLowerCase();
+const fold = s => s.normalize('NFKC').replace(/[\p{Cf}]/gu, '').replace(/\n+/g, '¶').replace(/[\s()（）]/g, '').toLowerCase();
 
 (async () => {
   const b = await chromium.launch();

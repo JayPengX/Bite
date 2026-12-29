@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { channelOf, readDish } from '../scrape/dish.ts';
+import { channelOf, readDish, tidy } from '../scrape/dish.ts';
 
 const kind = (n: string, area: string, p = 120, type?: string) => readDish(n, area, p, type).kind;
 
@@ -58,4 +58,11 @@ test('a delivery-app list is told from the shop’s own', () => {
   assert.equal(channelOf('外帶-雞腿飯', '飯'), 'takeout');
   assert.equal(channelOf('雞腿飯', '外帶/外送'), 'any');
   assert.equal(channelOf('雞腿飯', '飯'), 'any');
+});
+
+test('a phone number in a name is never kept', () => {
+  for (const s of ['示範小吃 06-5550000', '示範小吃0900000000', '示範小吃 電話:(02)5555-0000', '示範小吃 02 5555 0000', '示範小吃 0900-000-000'])
+    assert.equal(tidy(s), '示範小吃');
+  assert.equal(tidy('示範路100號 2樓'), '示範路100號 2樓');
+  assert.equal(tidy('雞腿飯 500g 2026'), '雞腿飯 500g 2026');
 });
