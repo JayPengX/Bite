@@ -121,7 +121,7 @@ keyed = [(name_key(f[0]), *f) for f in food]
 for c in chains:
     rule, grid = re.compile(c['match']), Near(0.002)
     for key, name, _, sure, x, y in keyed:
-        if sure < 0.5 or not rule.search(key) or len(key) > 24 or re.search('停車|招募|粉絲|總部|總公司|辦公室|外燴|倉庫', name):
+        if sure < 0.5 or not rule.search(key) or len(key) > 24 or re.search('停車|招募|粉絲|總部|總公司|辦公室|外燴|倉庫|股份有限|分公司|冰果|bassotto', name, re.I):
             continue
         if any(True for _ in grid.around((y, x), 150)):
             continue

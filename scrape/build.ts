@@ -9,7 +9,7 @@ import { pathToFileURL } from 'node:url';
 import { gunzipSync, gzipSync } from 'node:zlib';
 import { channelOf, readDish, tidy, type Channel } from './dish.ts';
 import type { Shop as Read } from './shop.ts';
-import { SOURCES } from './sources/index.ts';
+import { OFF, SOURCES } from './sources/index.ts';
 import { tagsOf } from '../src/core/tags.ts';
 import type { Dish, Shop } from '../src/core/types.ts';
 
@@ -122,14 +122,14 @@ export const readMenus = (f = 'data/menus.ndjson.gz'): Kept[] =>
 function main() {
   const geo = JSON.parse(readFileSync('.cache/geo.json', 'utf8'));
   const on = new Set(SOURCES.map(s => s.id));
-  const last = readMenus().filter(s => on.has(s.src));
+  const last = readMenus().filter(s => on.has(s.src) && !OFF.has(s.id));
   const read = new Map<string, Shop | null>();
   for (const src of on) {
     const got = lines(`.cache/${src}.jsonl`) as Read[];
     let n = 0;
     const mine = new Map<string, Shop | null>();
     for (const r of got) {
-      const s = shopFrom(src, r, geo[`${src}:${r.id}`]);
+      const s = OFF.has(`${src}:${r.id}`) ? null : shopFrom(src, r, geo[`${src}:${r.id}`]);
       if (s) n++;
       mine.set(`${src}:${r.id}`, s);
     }

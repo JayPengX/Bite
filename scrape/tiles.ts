@@ -4,6 +4,7 @@
 //   chains.json  the chains' nationwide menus, once
 //   t/…json      restaurants with menus, an area about 5 km across
 //   n/…json      the other restaurants there, asked for only when no dish fits
+import { OFF } from './sources/index.ts';
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { chainDish, type Chain } from './chains.ts';
 import { readMenus } from './build.ts';
@@ -44,13 +45,13 @@ for (const c of (existsSync('data/chains.json') ? json('data/chains.json') : [])
     seen.add(d.name);
     return [{ n: d.name, p: l.price, s: d.style ?? 'set', t: tagsOf(d.name, l.area), on: l.at, ...(l.from ? { f: 1 as const } : {}), ...(l.url ? { u: l.url } : {}) }];
   });
-  if (menu.length < 3) continue;
+  if (menu.length < 3 || OFF.has(c.id)) continue;
   chains.push({ id: c.id, name: c.name, kind: c.kind, via: c.via, url: c.url, menu });
   const rule = new RegExp(c.match);
   for (const [n, lat, lng] of branches[c.id] ?? []) {
     // A branch with its own ordering page is read from there.
     if (close([lat, lng], 200).some(s => rule.test(key(s.n)))) continue;
-    kept.push({ id: `chain:${c.id}:${lat},${lng}`, n: n.includes(c.name) || /[\p{Script=Han}]/u.test(n) ? n : c.name, at: [lat, lng], on: today, src: 'chain', chain: c.id });
+    kept.push({ id: `chain:${c.id}:${lat},${lng}`, n: n.includes(c.name) || /\p{Script=Han}{2}/u.test(n) ? n.replace(/^(?:スシロー|Louisa Coffee|Louisa|Pizza Hut|KFC|MOS Burger)\s*(?=\p{Script=Han}{3})/iu, '') : c.name, at: [lat, lng], on: today, src: 'chain', chain: c.id });
   }
 }
 

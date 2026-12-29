@@ -1,0 +1,75 @@
+# Where the menus come from
+
+What was tried in December 2026 and what it gave. Bite could go ahead if at
+least 10 sources gave usable prices, and 8 of 12 public landmarks had 8 meals
+from 4 restaurants within 1.5 km. **Both passed.**
+
+## Landmarks
+
+`node scrape/measure.ts` counts this from the files the app downloads.
+
+<!-- measure -->
+
+## Ordering platforms, shop by shop
+
+Each shop's own prices, read from the same data its ordering page shows.
+
+| Source | Shops listed | What it gives |
+| --- | --- | --- |
+| iCHEF 線上點餐 (`shop.ichefpos.com`) | 16,698 | menu, prices, address, hours, takeaway or delivery. No location: the address is placed on the map |
+| iDing 愛點餐 (`iding.tw`) | 1,108 | mostly breakfast shops; menu, prices, location, hours. The page hides the menu outside opening hours |
+| 肚肚 (`store.dudooeat.com`) | 305 | menu, prices by size, location, hours. No public list: shops are found from the map's links |
+| QuickClick 快一點 (`order.quickclick.cc`) | 20 | menu, prices, location. Found from the map's links |
+
+About half of the shops listed have no meal menu (drinks, bakeries, goods),
+have closed, or are abroad, and are left out.
+
+**Delivery prices.** Uber Eats and foodpanda refuse automated reading. A few
+shops list their own delivery-app price in a section of their page (外送平台區),
+and only those are compared. For example, in December 2026 一品活蝦 新竹店 listed
+胡椒蝦(大) at $698, and $880 for delivery apps.
+
+## Chains, one national price
+
+| Source | Chains |
+| --- | --- |
+| The chain's own site | 三商巧福, 路易莎咖啡, 壽司郎, 漢堡王 |
+| 好食物 (third party: official prices with the day each was checked) | 八方雲集, 肯德基, 摩斯漢堡, 丹丹漢堡, 頂呱呱, 必勝客, 品田牧場, 涓豆腐, 瓦城泰國料理, 王品牛排, 西堤牛排, 陶板屋, 石二鍋, 聚北海道鍋物, 麥味登, 築間幸福鍋物, 夏慕尼 |
+
+A third party is used only where the chain's own site has no prices or refuses,
+and the app says so. 麥當勞, 達美樂 and 拿坡里 have fewer than three single meals
+there and are left out.
+
+## Refused, so left out
+
+| Site | What it did |
+| --- | --- |
+| Uber Eats | sent the reader to a bot check |
+| foodpanda, 麥當勞, 達美樂, 八方雲集 | 403 |
+| 摩斯漢堡 | a proof-of-work challenge |
+| iMenu | its page tells automated readers to stay out |
+
+## No use
+
+- **No prices on the site:** 拉亞, 麥味登, 美芝城, Q Burger, 頂呱呱, 悟饕, 吉野家, 爭鮮, CoCo壱番屋.
+- **Did not answer:** すき家, 0800224466.com (拿坡里), fmsc.com.tw, Ocard ordering.
+- **Mostly drinks:** nidin.
+- **Not needed:** onelife.tw, another third-party price list.
+
+## The map
+
+Overture Maps, read once a month from its public bucket: restaurants, chain
+branches, 10.2 million house numbers, stations and districts. It was used in place
+of a plain OpenStreetMap extract because it holds far more of Taiwan's
+restaurants. It has no house numbers for 宜蘭縣, 南投縣 and 嘉義市; shops there are
+placed by a map entry with the same door or name.
+
+## Checks
+
+<!-- checks -->
+
+## Turning one off
+
+Add its id to `OFF` in `scrape/sources/index.ts`: a platform (`iding`), a chain
+(`kfc`), or one restaurant (`ichef:` and the id in its page's address). It
+leaves the app at the next build.
