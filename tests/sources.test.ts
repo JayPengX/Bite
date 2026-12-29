@@ -45,6 +45,8 @@ test('iDing: a posted holiday counts only while it is on', () => {
 test('a notice of closing for good is told from a break', () => {
   assert.ok(shutDown('本店將於六月底結束營業，謝謝大家'));
   assert.ok(!shutDown('春節 1/28-2/3 暫停營業'));
+  for (const s of ['已歇業', '10/30結束營業', '將於4/30 結束營業！', '營業至3月27日 歇業 謝謝大家', '6/24 最後一天！即將歇業！', '本店已於2月8日結束營業，']) assert.ok(shutDown(s), s);
+  for (const s of ['最後點餐時間，為當日結束營業三十分鐘以前', '可於前一天結束營業後送出隔天預訂餐點', '每週一歇業', '颱風停業一天', '21:00結束營業']) assert.ok(!shutDown(s), s);
 });
 
 test('QuickClick: products go under their own section', () => {
