@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import { compare } from '../src/core/compare.ts';
 import { fits, gather, loosen, START, type Want } from '../src/core/filter.ts';
 import { metres, tilesAround } from '../src/core/geo.ts';
-import { openAt, taiwan } from '../src/core/hours.ts';
+import { openAt, servedAt, taiwan } from '../src/core/hours.ts';
 import { fresh, pick, show } from '../src/core/pick.ts';
 import { search } from '../src/core/search.ts';
 import { TAG, tagsOf } from '../src/core/tags.ts';
@@ -126,4 +126,14 @@ test('what is stored is read back safely, and holds no place', () => {
   assert.equal(s.meals.length, 1);
   assert.deepEqual([...lately(s.meals, '2026-01-07')], ['甲飯']);
   assert.equal(lately(s.meals, '2026-02-07').size, 0);
+});
+
+test('a dish keeps its own serving times inside the shop’s', () => {
+  const days = [1, 2, 3, 4, 5, 6, 7], shop = openAt([{ days, start: '06:00', end: '20:00' }], noon);
+  const w = (start: string, end: string) => servedAt(shop, [{ days, start, end }], noon);
+  assert.deepEqual(w('17:00', '20:00'), { state: 'closed', next: '17:00', dish: true });
+  const o = w('06:00', '14:00');
+  assert.ok(o.state === 'open' && o.until === '14:00' && o.dish);
+  assert.deepEqual(servedAt(shop, undefined, noon), shop);
+  assert.deepEqual(servedAt({ state: 'closed', next: '11:00' }, [{ days, start: '17:00', end: '20:00' }], noon), { state: 'closed', next: '11:00' });
 });

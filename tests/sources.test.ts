@@ -3,8 +3,8 @@ import { test } from 'node:test';
 import { readBurgerKing, readListing, readLouisa, readMercuries, readSushiro } from '../scrape/chains.ts';
 import { daysIn, shutDown, spotOf } from '../scrape/shop.ts';
 import { dudooHours, dudooMenu } from '../scrape/sources/dudoo.ts';
-import { ichef, ichefHours, shopIds } from '../scrape/sources/ichef.ts';
-import { idingAway, idingHours, idingMenu, idingShut } from '../scrape/sources/iding.ts';
+import { ichef, ichefHours, servedAt, shopIds } from '../scrape/sources/ichef.ts';
+import { idingAway, idingHours, idingMenu, idingOpen, idingShut, throughTheDay } from '../scrape/sources/iding.ts';
 import { quickMenu } from '../scrape/sources/quickclick.ts';
 
 test('dudoo: deleted, member-only and till-only lines stay out; sizes stay apart', () => {
@@ -88,4 +88,29 @@ test('a shop with every way of ordering switched off is left out', () => {
   assert.equal(idingShut({ store: on, to_go: on, dine_in: off }), false);
   assert.equal(idingShut({ store: on, delivery: on }), false);
   assert.equal(idingShut({ store: on }), false);
+});
+
+test('a menu that changes through the day is read at each part of it', async () => {
+  const dish = (name: string) => ({ name, items: [{ name: `${name}飯`, price: 90 }] });
+  const all = [1, 2, 3, 4, 5, 6, 7], hours = [{ days: all, start: '06:00', end: '14:00' }, { days: all, start: '17:00', end: '20:00' }];
+  const asked: string[] = [];
+  const got = await throughTheDay(hours, 3, async t => { asked.push(t); return [...(t < '14:00' ? [dish('早')] : []), ...(t >= '10:30' ? [dish('麵')] : [])]; });
+  assert.deepEqual(got!.map(c => [c.name, c.h!.map(h => `${h.start}-${h.end}`)]), [['早', ['06:00-14:00']], ['麵', ['10:30-14:00', '17:00-20:00']]]);
+  assert.ok(asked.length < 14);
+  // One menu all day says nothing about when.
+  assert.equal((await throughTheDay(hours, 3, async () => [dish('早')]))![0].h, undefined);
+  assert.equal(await throughTheDay(hours, 3, async () => null), null);
+});
+
+test('door hours never set give way to the takeaway hours', () => {
+  const row = (...hour: string[]) => [{ weekday: '週一 ~ 週日', hour }];
+  assert.deepEqual(idingOpen({ store: row('00:00 ~ 23:59'), to_go: row('07:00 ~ 13:30') }).map(h => h.start), ['07:00']);
+  assert.deepEqual(idingOpen({ store: row('06:00 ~ 19:00'), to_go: row('07:00 ~ 13:30') }).map(h => h.start), ['06:00']);
+  assert.deepEqual(idingOpen({ store: row('00:00 ~ 23:59'), to_go: row('00:00 ~ 23:59') }).map(h => h.start), ['00:00']);
+});
+
+test('iCHEF’s menus say when each part is served', () => {
+  const m = servedAt([{ startTime: '11:00:00', endTime: '14:00:00', weekdays: ['MONDAY'], categorySnapshotUuids: ['a'] }, { startTime: '17:00', endTime: '20:00', weekdays: ['MONDAY'], categorySnapshotUuids: ['a', 'b'] }]);
+  assert.deepEqual(m.get('a')!.map(h => h.start), ['11:00', '17:00']);
+  assert.deepEqual(m.get('b'), [{ days: [1], start: '17:00', end: '20:00' }]);
 });

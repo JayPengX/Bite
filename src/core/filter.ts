@@ -2,7 +2,7 @@
 // recent enough to trust, open as far as anyone says, and without what the
 // person would rather not eat.
 import { metres, type LatLng } from './geo.ts';
-import { openAt, taiwan, type Clock, type Open } from './hours.ts';
+import { openAt, servedAt, taiwan, type Clock, type Open } from './hours.ts';
 import { TAG, type TagName } from './tags.ts';
 import type { ChainMenu, Dish, Shop } from './types.ts';
 
@@ -61,7 +61,8 @@ export function gather(shops: Shop[], chains: Map<string, ChainMenu>, sites: Map
     for (const dish of menu) {
       const on = dish.on ?? shop.on;
       offers.push({
-        key: `${chain ? chain.id : shop.id}|${dish.n}`, dish, shop, chain, away, open, on,
+        key: `${chain ? chain.id : shop.id}|${dish.n}`, dish, shop, chain, away, on,
+        open: dish.w === undefined ? open : servedAt(open, shop.w?.[dish.w], clock),
         old: age(on, clock.date) > OLD_AFTER,
         url: chain ? (dish.u ?? chain.url) : `${sites.get(shop.src) ?? ''}${shop.u ?? ''}`,
         from: chain ? (chain.kind === 'official' ? 'chain' : 'listing') : 'shop'

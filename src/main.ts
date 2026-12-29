@@ -252,8 +252,10 @@ function byWord(name: string): (string | Node)[] {
 }
 
 function openWords(o: Offer): string {
+  if (o.open.state === 'open' && o.open.dish) return o.open.left <= 45 ? `這道再 ${o.open.left} 分鐘停止供應` : `這道供應到 ${o.open.until}`;
   if (o.open.state === 'open') return o.open.left <= 45 ? `再 ${o.open.left} 分鐘打烊` : o.open.left >= 1435 ? '全天營業' : `營業到 ${o.open.until}`;
   if (o.open.state === 'closed' && o.shop.x && o.shop.x >= taiwan().date) return `店家公告休到 ${day(o.shop.x)}`;
+  if (o.open.state === 'closed' && o.open.dish) return o.open.next ? `這道 ${o.open.next} 開始供應` : '這道現在沒有供應';
   if (o.open.state === 'closed') return o.open.next ? `現在休息，${o.open.next} 開` : '今天休息或已打烊';
   return '沒有營業時間，出發前先確認';
 }

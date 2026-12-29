@@ -8,10 +8,10 @@ import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import { gunzipSync, gzipSync } from 'node:zlib';
 import { channelOf, readDish, tidy, type Channel } from './dish.ts';
-import { shutDown, type Shop as Read } from './shop.ts';
+import { allDay, shutDown, type Shop as Read } from './shop.ts';
 import { OFF, SOURCES } from './sources/index.ts';
 import { tagsOf } from '../src/core/tags.ts';
-import type { Dish, Shop } from '../src/core/types.ts';
+import type { Dish, Hours, Shop } from '../src/core/types.ts';
 
 export const KEEP_DAYS = 45;
 const MAX_DISHES = 40;
@@ -22,17 +22,36 @@ const metres = (a: [number, number], b: [number, number]) =>
   Math.hypot((a[0] - b[0]) * 110_600, (a[1] - b[1]) * 111_300 * Math.cos((a[0] * Math.PI) / 180));
 export const days = (from: string, to: string) => Math.round((Date.parse(to) - Date.parse(from)) / 86_400_000);
 
+const mins = (s: string) => +s.slice(0, 2) * 60 + +s.slice(3, 5);
+/** Serving times that leave out a real part of the shop's own hours, or nothing. */
+export function partOfDay(served: Hours[] | undefined, open: Hours[] | undefined): Hours[] | undefined {
+  if (!served?.length || !open?.length) return undefined;
+  const on = (hs: Hours[], day: number, t: number) => hs.some(h => {
+    const s = mins(h.start), e = mins(h.end) <= s ? mins(h.end) + 1440 : mins(h.end);
+    return (h.days.includes(day) && t >= s && t < e) || (h.days.includes(((day + 5) % 7) + 1) && t + 1440 >= s && t + 1440 < e);
+  });
+  // The kitchen stopping a little before the door closes is not worth a word.
+  for (let day = 1; day <= 7; day++) {
+    let missed = 0;
+    for (let t = 0; t < 1440; t += 15) if (on(open, day, t) && !on(served, day, t)) missed += 15;
+    if (missed > 45) return served;
+  }
+  return undefined;
+}
+
 /** One shop's menu down to the meals on it, each with one price it is sure of. */
-export function dishesOf(menu: NonNullable<Read['menu']>): Dish[] {
-  interface Seen { dish: Dish; prices: Partial<Record<Channel, Set<number>>>; area: string }
+export function dishesOf(menu: NonNullable<Read['menu']>, times: Hours[][] = [], open?: Hours[]): Dish[] {
+  interface Seen { dish: Dish; when: Hours[] | null; prices: Partial<Record<Channel, Set<number>>>; area: string }
   const by = new Map<string, Seen>();
-  for (const { name: area, items } of menu)
+  for (const { name: area, items, h } of menu)
     for (const i of items) {
       if (!(i.price > 0) || i.price !== Math.round(i.price)) continue;
       const r = readDish(i.name, area, i.price, i.type);
       if (r.kind !== 'main') continue;
       const key = r.name.replace(/[\s()（）]/g, '');
-      const s = by.get(key) ?? { dish: { n: r.name, p: 0, s: r.style!, t: tagsOf(r.name, area) }, prices: {}, area };
+      const s = by.get(key) ?? { dish: { n: r.name, p: 0, s: r.style!, t: tagsOf(r.name, area) }, when: [], prices: {}, area };
+      // On two parts of the menu: served whenever either is.
+      s.when = s.when && h?.length ? [...s.when, ...h] : null;
       (s.prices[channelOf(i.name, area)] ??= new Set()).add(i.price);
       by.set(key, s);
     }
@@ -48,6 +67,13 @@ export function dishesOf(menu: NonNullable<Read['menu']>): Dish[] {
       if (Math.max(...own) > s.dish.p * 2) continue;
       s.dish.f = 1;
     } else if (delivery?.size === 1) s.dish.d = [...delivery][0];
+    const when = partOfDay(s.when ?? undefined, open);
+    if (when) {
+      const k = JSON.stringify(when);
+      let n = times.findIndex(t => JSON.stringify(t) === k);
+      if (n < 0) n = times.push(when) - 1;
+      s.dish.w = n;
+    }
     out.push(s);
   }
   if (out.length <= MAX_DISHES) return out.map(s => s.dish);
@@ -78,7 +104,14 @@ export function shopFrom(src: string, r: Read, geo: [number, number, number, str
   const door = geo && ([geo[0], geo[1]] as [number, number]);
   // The platform's pin, unless the shop's own address says somewhere else.
   const at = door && r.spot && metres(door, r.spot) > 800 ? door : (r.spot ?? door);
-  const menu = dishesOf(r.menu);
+  let h = (r.hours ?? []).filter(x => x.days.length && /^\d\d:\d\d$/.test(x.start) && /^\d\d:\d\d$/.test(x.end));
+  if (h.length && h.every(allDay)) {
+    // Never set, most likely. When its menu is served says it better, or nobody does.
+    const served = r.menu.every(c => c.h?.length) ? r.menu.flatMap(c => c.h!) : [];
+    h = served.some(allDay) ? [] : [...new Map(served.map(x => [JSON.stringify(x), x])).values()];
+  }
+  const times: Hours[][] = [];
+  const menu = dishesOf(r.menu, times, h);
   // Mostly drinks, cakes or shelves of goods: one stray 飯 doesn't make it a place to eat.
   const items = r.menu.flatMap(c => c.items);
   const goods = items.filter(i => /\d{8}|公分|\bcm\b|毫升瓶/i.test(i.name)).length;
@@ -87,10 +120,9 @@ export function shopFrom(src: string, r: Read, geo: [number, number, number, str
   if (r.dineIn !== undefined) m.in = r.dineIn ? 1 : 0;
   if (r.takeout !== undefined) m.out = r.takeout ? 1 : 0;
   if (r.delivery !== undefined) m.del = r.delivery ? 1 : 0;
-  const h = (r.hours ?? []).filter(x => x.days.length && /^\d\d:\d\d$/.test(x.start) && /^\d\d:\d\d$/.test(x.end));
   return {
     id: `${src}:${r.id}`, n: name, ...(r.address ? { a: tidy(r.address).replace(/^(?:[台臺]灣)?\s*\d{3,6}\s*(?:[台臺]灣)?\s*(?=\p{Script=Han})/u, '').slice(0, 60) } : {}), at, on: r.at, src,
-    u: new URL(r.url).pathname, ...(h.length ? { h } : {}), ...(r.until ? { x: r.until } : {}), m, menu
+    u: new URL(r.url).pathname, ...(h.length ? { h } : {}), ...(times.length ? { w: times } : {}), ...(r.until ? { x: r.until } : {}), m, menu
   };
 }
 

@@ -7,7 +7,7 @@ Don't like it? 換一道.
 - **Real menus.** Dishes and prices are read from restaurants' own ordering
   pages and chains' own sites, and each shows its source and the day it was read.
 - **Your spot stays on your phone.** There is no server. The phone downloads
-  the menu file for the 5 km square you are in and does the rest itself.
+  the menu files for the 5 km squares around you and does the rest itself.
 - **No account**, no ads, nothing to set up. It installs as an app and keeps
   your filters on the phone.
 - **Two prices when both are known.** Where a shop lists its own delivery-app

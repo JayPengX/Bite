@@ -67,6 +67,7 @@ const must = (ok, what) => ok || wrong.push(what);
   await p.click('.tune');
   await p.check('#budget1');
   await p.keyboard.press('Escape');
+  await p.waitForSelector('dialog', { state: 'detached' });
   for (let i = 0; i < 12; i++) {
     const price = Number((await p.innerText('.price')).replace(/\D/g, ''));
     must(price > 0 && price <= 80, `over the budget: ${price}`);

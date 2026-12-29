@@ -19,12 +19,15 @@ export interface Shop {
   hours?: Hours[];
   /** Away until the end of this day, by its own notice. */
   until?: string;
-  menu?: { name: string; items: Line[] }[];
+  /** `h`: when this part of the menu is served, where the platform says. */
+  menu?: { name: string; items: Line[]; h?: Hours[] }[];
 }
 /** A notice that the shop has closed for good; a break with dates is not one,
  *  nor the end of a day (結束營業三十分鐘前, 每週一歇業). */
 export const shutDown = (notice: string) =>
   /(?<!(?:每|週|周|星期|禮拜|[當今本隔]日|當天|今天|前一[天日]|晚上|\d點|:\d\d).{0,4})(?:歇業|停業|結束營業|終止營業|不再營業)(?!\s*(?:前|後|時間|時段|[一二兩三四五六七\d]+\s*[天日]|.{0,3}分鐘))/.test(notice ?? '');
+/** 00:00–23:59 is what a platform fills in until a shop sets its hours. */
+export const allDay = (h: Hours) => h.start === '00:00' && /^(?:23:5\d|24:00|00:00)$/.test(h.end);
 export type Http = ReturnType<typeof httpFor>;
 export interface Source {
   id: string;

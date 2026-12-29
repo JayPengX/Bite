@@ -11,6 +11,8 @@ export interface Dish {
   f?: 1;
   /** The same dish's price on the shop's own delivery-app list. */
   d?: number;
+  /** Served only at some of the shop's hours: which of its `w`. */
+  w?: number;
 }
 export interface Hours { days: number[]; start: string; end: string }
 export interface Shop {
@@ -26,6 +28,8 @@ export interface Shop {
   u?: string;
   chain?: string;
   h?: Hours[];
+  /** Serving times that parts of the menu keep to. */
+  w?: Hours[][];
   /** Away until the end of this day. */
   x?: string;
   /** Eat in, take away, delivery: 1 yes, 0 no, missing = the source doesn't say. */

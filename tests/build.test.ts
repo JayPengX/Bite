@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { dishesOf, looksRight, merge, shopFrom } from '../scrape/build.ts';
+import { dishesOf, looksRight, merge, partOfDay, shopFrom } from '../scrape/build.ts';
 import type { Dish, Shop } from '../src/core/types.ts';
 
 const d = (n: string, p: number): Dish => ({ n, p, s: 'rice', t: 0 });
@@ -49,4 +49,22 @@ test('a shop: no phone, no test shops, and the address beats a far-off pin', () 
   assert.deepEqual([s.n, s.at, s.u], ['假想餐廳', [25, 121.5], '/store/1']);
   for (const name of ['測試店', '假想餐廳(暫停營業)', '假想餐廳 已歇業']) assert.equal(shopFrom('x', { ...read, name }, undefined), null);
   assert.equal(shopFrom('x', { ...read, spot: undefined }, undefined), null);
+});
+
+test('a dish served for part of the day says so; a kitchen closing a little early does not', () => {
+  const days = [1, 2, 3, 4, 5, 6, 7], w = (start: string, end: string) => [{ days, start, end }];
+  assert.equal(partOfDay(w('11:00', '19:30'), w('11:00', '20:00')), undefined);
+  assert.deepEqual(partOfDay(w('11:00', '14:00'), w('11:00', '20:00')), w('11:00', '14:00'));
+  assert.equal(partOfDay(w('17:00', '02:00'), w('18:00', '01:30')), undefined);
+  assert.equal(partOfDay(undefined, w('11:00', '20:00')), undefined);
+  const read = (hours: any, lunch: any, dinner: any) => shopFrom('x', { id: '1', at: '2026-01-08', url: 'https://order.example.com/1', name: '甲乙小館', spot: [25, 121.5], hours, menu: [
+    { name: '午餐', h: lunch, items: [{ name: '示範雞腿飯', price: 100 }, { name: '示範排骨飯', price: 100 }] },
+    { name: '全天', h: dinner, items: [{ name: '示範牛肉麵', price: 150 }, { name: '示範排骨飯', price: 100 }] }
+  ] }, undefined)!;
+  const s = read(w('11:00', '20:00'), w('11:00', '14:00'), w('11:00', '20:00'));
+  assert.deepEqual(s.w, [w('11:00', '14:00')]);
+  assert.deepEqual(s.menu!.map(x => [x.n, x.w]), [['示範雞腿飯', 0], ['示範排骨飯', undefined], ['示範牛肉麵', undefined]]);
+  // Hours never set: the serving times stand in, or nothing does.
+  assert.deepEqual(read(w('00:00', '23:59'), w('11:00', '20:00'), w('11:00', '20:00')).h, w('11:00', '20:00'));
+  assert.equal(read(w('00:00', '23:59'), undefined, undefined).h, undefined);
 });
