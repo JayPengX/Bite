@@ -1,4 +1,4 @@
-// node tools/audit.cjs [how many] [seed]: opens the real page behind random
+// node tools/audit.cjs [how many] [seed] [platforms to skip, ichef,dudoo]: opens the real page behind random
 // dishes, as a person would, and looks for the dish and its price on it.
 // One page at a time per site.
 const { readFileSync, readdirSync } = require('node:fs');
@@ -6,11 +6,12 @@ const { chromium } = require('playwright');
 const count = Number(process.argv[2] || 100);
 let seed = Number(process.argv[3] || 1);
 const random = () => (seed = (seed * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff;
+const skip = (process.argv[4] || '').split(',');
 const json = f => JSON.parse(readFileSync(`public/data/${f}`, 'utf8'));
 const sites = new Map(json('index.json').sources.map(s => [s.id, s.site]));
 const chains = json('chains.json');
 const shops = readdirSync('public/data/t').flatMap(f => json(`t/${f}`).shops);
-const own = shops.filter(s => !s.chain).flatMap(s => s.menu.map(d => ({ d, url: sites.get(s.src) + s.u, who: s.n, site: s.src })));
+const own = shops.filter(s => !s.chain && !skip.includes(s.src)).flatMap(s => s.menu.map(d => ({ d, url: sites.get(s.src) + s.u, who: s.n, site: s.src })));
 const listed = chains.flatMap(c => c.menu.map(d => ({ d, url: d.u ?? c.url, who: c.name, site: new URL(d.u ?? c.url).hostname })));
 const draw = (xs, n) => Array.from({ length: n }, () => xs.splice(Math.floor(random() * xs.length), 1)[0]);
 const all = [...draw(own, Math.round(count * 0.8)), ...draw(listed, Math.round(count * 0.2))];

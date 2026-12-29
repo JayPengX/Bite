@@ -47,6 +47,6 @@ test('a shop: no phone, no test shops, and the address beats a far-off pin', () 
   const read = { id: '1', at: '2026-01-08', url: 'https://order.example.com/store/1', name: '假想餐廳(1/3店休)', address: '示範市示範路1號', spot: [25.1, 121.5] as [number, number], menu: [{ name: '飯', items: [{ name: '示範雞腿飯', price: 100 }] }] };
   const s = shopFrom('x', read, [25, 121.5, 0, '示範市'])!;
   assert.deepEqual([s.n, s.at, s.u], ['假想餐廳', [25, 121.5], '/store/1']);
-  assert.equal(shopFrom('x', { ...read, name: '測試店' }, undefined), null);
+  for (const name of ['測試店', '假想餐廳(暫停營業)', '假想餐廳 已歇業']) assert.equal(shopFrom('x', { ...read, name }, undefined), null);
   assert.equal(shopFrom('x', { ...read, spot: undefined }, undefined), null);
 });

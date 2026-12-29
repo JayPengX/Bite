@@ -35,6 +35,12 @@ test('distance, closed shops, and how to eat', () => {
   assert.deepEqual(kept(s, { radius: 2000, closed: true, mode: 'del' }), ['休飯']);
 });
 
+test('a shop away until a date is closed until it has passed', () => {
+  const s = (x: string) => [shop('a', 100, [dish('甲飯', 100)], { x, h: [{ days: [3], start: '08:00', end: '20:00' }] })];
+  assert.deepEqual(kept(s('2026-01-07'), {}), []);
+  assert.deepEqual(kept(s('2026-01-06'), {}), ['甲飯']);
+});
+
 test('avoiding a meat hides what names it and what does not say', () => {
   const s = [shop('a', 100, [dish('紅燒牛肉麵', 100), dish('牛奶鍋燒麵', 100), dish('雞腿飯', 100), dish('招牌飯', 100), dish('起司蛋餅', 50), dish('素牛肉飯', 90)])];
   assert.deepEqual(kept(s, { avoid: ['beef'] }), ['雞腿飯', '起司蛋餅', '素牛肉飯']);

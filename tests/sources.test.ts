@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { readBurgerKing, readListing, readLouisa, readMercuries, readSushiro } from '../scrape/chains.ts';
-import { daysIn, spotOf } from '../scrape/shop.ts';
+import { daysIn, shutDown, spotOf } from '../scrape/shop.ts';
 import { dudooHours, dudooMenu } from '../scrape/sources/dudoo.ts';
 import { ichef, ichefHours, shopIds } from '../scrape/sources/ichef.ts';
-import { idingHours, idingMenu } from '../scrape/sources/iding.ts';
+import { idingAway, idingHours, idingMenu } from '../scrape/sources/iding.ts';
 import { quickMenu } from '../scrape/sources/quickclick.ts';
 
 test('dudoo: deleted, member-only and till-only lines stay out; sizes stay apart', () => {
@@ -34,6 +34,17 @@ test('iDing: hidden and platform lines stay out; week ranges are read', () => {
   assert.deepEqual(daysIn('週一 ~ 週四'), [1, 2, 3, 4]);
   assert.deepEqual(daysIn('週日'), [7]);
   assert.deepEqual(idingHours([{ weekday: '週一 ~ 週二', hour: ['06:00 ~ 11:00'] }, { weekday: '週日', hour: ['店休'] }]), [{ days: [1, 2], start: '06:00', end: '11:00' }]);
+});
+
+test('iDing: a posted holiday counts only while it is on', () => {
+  const holiday = [{ type: 'TemporaryHoliday', expire_time: '2026-05-31T15:59:00.000Z' }, { type: 'Other', expire_time: '2027-01-01T00:00:00.000Z' }];
+  assert.deepEqual(idingAway({ is_holiday: true, holiday }), { until: '2026-05-31' });
+  assert.deepEqual(idingAway({ is_holiday: false, holiday }), {});
+});
+
+test('a notice of closing for good is told from a break', () => {
+  assert.ok(shutDown('本店將於六月底結束營業，謝謝大家'));
+  assert.ok(!shutDown('春節 1/28-2/3 暫停營業'));
 });
 
 test('QuickClick: products go under their own section', () => {

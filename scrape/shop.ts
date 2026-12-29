@@ -17,8 +17,12 @@ export interface Shop {
   dineIn?: boolean;
   delivery?: boolean;
   hours?: Hours[];
+  /** Away until the end of this day, by its own notice. */
+  until?: string;
   menu?: { name: string; items: Line[] }[];
 }
+/** A notice that the shop has closed for good; a break with dates is not one. */
+export const shutDown = (notice: string) => /歇業|停業|結束營業|終止營業|不再營業/.test(notice ?? '');
 export type Http = ReturnType<typeof httpFor>;
 export interface Source {
   id: string;

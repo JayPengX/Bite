@@ -26,6 +26,8 @@ export interface Shop {
   u?: string;
   chain?: string;
   h?: Hours[];
+  /** Away until the end of this day. */
+  x?: string;
   /** Eat in, take away, delivery: 1 yes, 0 no, missing = the source doesn't say. */
   m?: { in?: 0 | 1; out?: 0 | 1; del?: 0 | 1 };
   menu?: Dish[];

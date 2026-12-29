@@ -1,13 +1,13 @@
 // iCHEF's ordering sites: each restaurant's own menu, prices, address and
 // hours, as the restaurant publishes them. The sitemap names every shop; two
 // asks a shop. Phone numbers are never asked for (some are a person's own).
-import { parsed, type Hours, type Source } from '../shop.ts';
+import { parsed, shutDown, type Hours, type Source } from '../shop.ts';
 
 const SITE = 'https://shop.ichefpos.com';
 const API = `${SITE}/api/graphql/online_restaurant`;
 
 const SHOP = `query biteStore($publicId: String!) { restaurant(publicId: $publicId) { accountType region { key currency }
-  onlineRestaurantInformation { showPublicWebsite isTakeoutInstantOrderAvailable isDeliveryInstantOrderAvailable name address openingHoursPeriods { start end weekdays } }
+  onlineRestaurantInformation { showPublicWebsite isTakeoutInstantOrderAvailable isDeliveryInstantOrderAvailable name address restaurantAnnouncement openingHoursPeriods { start end weekdays } }
   onlineOrderingMenu(platformType: ICHEF) { settingFileVersion menuHoursSnapshot { categorySnapshotUuids } } } }`;
 const MENU = `query biteMenu($publicId: String, $ids: [UUID!]!) { restaurant(publicId: $publicId) { menu {
   categoriesSnapshot(uuids: $ids) { name menuItemSnapshot { name price menuItemType } } } } }`;
@@ -48,7 +48,7 @@ export const ichef: Source = {
     const r = first.restaurant;
     const info = r?.onlineRestaurantInformation;
     // Singapore, Malaysia and Hong Kong shops share the sitemap.
-    if (!r || r.accountType !== 'ACTIVE' || !info?.showPublicWebsite || r.region?.key !== 'TW') return { id, at, url, gone: true };
+    if (!r || r.accountType !== 'ACTIVE' || !info?.showPublicWebsite || r.region?.key !== 'TW' || shutDown(info.restaurantAnnouncement)) return { id, at, url, gone: true };
     const shop = {
       id, at, url,
       name: info.name,

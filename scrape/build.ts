@@ -8,7 +8,7 @@ import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import { gunzipSync, gzipSync } from 'node:zlib';
 import { channelOf, readDish, tidy, type Channel } from './dish.ts';
-import type { Shop as Read } from './shop.ts';
+import { shutDown, type Shop as Read } from './shop.ts';
 import { OFF, SOURCES } from './sources/index.ts';
 import { tagsOf } from '../src/core/tags.ts';
 import type { Dish, Shop } from '../src/core/types.ts';
@@ -71,6 +71,7 @@ export function looksRight(now: Dish[], was: Dish[]): boolean {
 }
 
 export function shopFrom(src: string, r: Read, geo: [number, number, number, string] | undefined): Shop | null {
+  if (/暫停營業/.test(r.name ?? '') || shutDown(r.name ?? '')) return null;
   // A notice in the name (公休, 店休, 請先來電) is this week's, not the shop's.
   const name = tidy(r.name ?? '').replace(/\s*[(（【\[][^)）】\]]*(?:店休|公休|休息|休假|請|暫停|年假)[^)）】\]]*[)）】\]]/g, '').slice(0, 40).trim();
   if (r.gone || !r.menu || !name || NOT_A_SHOP.test(name)) return null;
@@ -89,7 +90,7 @@ export function shopFrom(src: string, r: Read, geo: [number, number, number, str
   const h = (r.hours ?? []).filter(x => x.days.length && /^\d\d:\d\d$/.test(x.start) && /^\d\d:\d\d$/.test(x.end));
   return {
     id: `${src}:${r.id}`, n: name, ...(r.address ? { a: tidy(r.address).replace(/^(?:[台臺]灣)?\s*\d{3,6}\s*(?:[台臺]灣)?\s*(?=\p{Script=Han})/u, '').slice(0, 60) } : {}), at, on: r.at, src,
-    u: new URL(r.url).pathname, ...(h.length ? { h } : {}), m, menu
+    u: new URL(r.url).pathname, ...(h.length ? { h } : {}), ...(r.until ? { x: r.until } : {}), m, menu
   };
 }
 

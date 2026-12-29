@@ -12,6 +12,12 @@ export const idingHours = (rows: any[]): Hours[] =>
     return m ? [{ days: daysIn(r.weekday), start: m[1], end: m[2] }] : [];
   }));
 
+// A holiday the shop has posted (10/27–05/31 臨時店休), while it is on.
+export const idingAway = (d: any): { until?: string } => {
+  const ends = (d?.is_holiday ? d.holiday ?? [] : []).filter((x: any) => x.type === 'TemporaryHoliday').map((x: any) => Date.parse(x.expire_time)).filter(Number.isFinite);
+  return ends.length ? { until: new Date(Math.max(...ends) + 8 * 3_600_000).toISOString().slice(0, 10) } : {};
+};
+
 export const idingMenu = (m: any) => {
   const d = m?.data ?? m;
   const area = new Map((d?.categories ?? []).map((c: any) => [c.index, c]));
@@ -60,6 +66,7 @@ export const iding: Source = {
       dineIn: (d.order_types ?? []).includes(1),
       delivery: (d.order_types ?? []).includes(2),
       hours: idingHours(d.business_hour?.store),
+      ...idingAway(d),
       menu: idingMenu(parsed(m.body))
     };
   }

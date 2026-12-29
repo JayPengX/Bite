@@ -57,7 +57,7 @@ export function gather(shops: Shop[], chains: Map<string, ChainMenu>, sites: Map
   const offers: Offer[] = [];
   const nearest = new Map<string, { shop: Shop; away: number }>();
   const add = (shop: Shop, away: number, menu: (Dish & { on?: string; u?: string })[], chain?: ChainMenu) => {
-    const open = openAt(shop.h, clock);
+    const open: Open = shop.x && clock.date <= shop.x ? { state: 'closed' } : openAt(shop.h, clock);
     for (const dish of menu) {
       const on = dish.on ?? shop.on;
       offers.push({

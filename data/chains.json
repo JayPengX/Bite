@@ -180,41 +180,6 @@
   "menu": [
    {
     "area": "輕食",
-    "name": "鮪魚歐姆蛋堡",
-    "price": 75,
-    "at": "2026-12-29",
-    "url": "https://www.louisacoffee.co/products_list/13"
-   },
-   {
-    "area": "輕食",
-    "name": "火腿蛋鬆餅堡",
-    "price": 80,
-    "at": "2026-12-29",
-    "url": "https://www.louisacoffee.co/products_list/13"
-   },
-   {
-    "area": "輕食",
-    "name": "法式培根蔬菜三明治",
-    "price": 90,
-    "at": "2026-12-29",
-    "url": "https://www.louisacoffee.co/products_list/13"
-   },
-   {
-    "area": "輕食",
-    "name": "麥香青醬燻雞磚壓",
-    "price": 90,
-    "at": "2026-12-29",
-    "url": "https://www.louisacoffee.co/products_list/13"
-   },
-   {
-    "area": "輕食",
-    "name": "蜂蜜麻糬磚壓",
-    "price": 80,
-    "at": "2026-12-29",
-    "url": "https://www.louisacoffee.co/products_list/13"
-   },
-   {
-    "area": "輕食",
     "name": "青醬野菇磚壓",
     "price": 65,
     "at": "2026-12-29",
@@ -278,13 +243,6 @@
    },
    {
     "area": "輕食",
-    "name": "植物肉排麥香三明治",
-    "price": 70,
-    "at": "2026-12-29",
-    "url": "https://www.louisacoffee.co/products_list/13"
-   },
-   {
-    "area": "輕食",
     "name": "植物肉排瑪芬堡",
     "price": 75,
     "at": "2026-12-29",
@@ -294,97 +252,6 @@
     "area": "輕食",
     "name": "植物肉排炊米堡",
     "price": 80,
-    "at": "2026-12-29",
-    "url": "https://www.louisacoffee.co/products_list/13"
-   },
-   {
-    "area": "輕食",
-    "name": "植物肉排風味三明治",
-    "price": 75,
-    "at": "2026-12-29",
-    "url": "https://www.louisacoffee.co/products_list/13"
-   },
-   {
-    "area": "輕食",
-    "name": "植物肉排貝果",
-    "price": 80,
-    "at": "2026-12-29",
-    "url": "https://www.louisacoffee.co/products_list/13"
-   },
-   {
-    "area": "輕食",
-    "name": "脆粒花生",
-    "price": 59,
-    "at": "2026-12-29",
-    "url": "https://www.louisacoffee.co/products_list/13"
-   },
-   {
-    "area": "輕食",
-    "name": "榛果可可",
-    "price": 59,
-    "at": "2026-12-29",
-    "url": "https://www.louisacoffee.co/products_list/13"
-   },
-   {
-    "area": "輕食",
-    "name": "藍莓",
-    "price": 59,
-    "at": "2026-12-29",
-    "url": "https://www.louisacoffee.co/products_list/13"
-   },
-   {
-    "area": "輕食",
-    "name": "草莓",
-    "price": 59,
-    "at": "2026-12-29",
-    "url": "https://www.louisacoffee.co/products_list/13"
-   },
-   {
-    "area": "輕食",
-    "name": "蜂蜜",
-    "price": 59,
-    "at": "2026-12-29",
-    "url": "https://www.louisacoffee.co/products_list/13"
-   },
-   {
-    "area": "輕食",
-    "name": "火腿",
-    "price": 72,
-    "at": "2026-12-29",
-    "url": "https://www.louisacoffee.co/products_list/13"
-   },
-   {
-    "area": "輕食",
-    "name": "鮪魚",
-    "price": 72,
-    "at": "2026-12-29",
-    "url": "https://www.louisacoffee.co/products_list/13"
-   },
-   {
-    "area": "輕食",
-    "name": "蔬菜",
-    "price": 72,
-    "at": "2026-12-29",
-    "url": "https://www.louisacoffee.co/products_list/13"
-   },
-   {
-    "area": "輕食",
-    "name": "燻雞",
-    "price": 82,
-    "at": "2026-12-29",
-    "url": "https://www.louisacoffee.co/products_list/13"
-   },
-   {
-    "area": "輕食",
-    "name": "烤腿排",
-    "price": 86,
-    "at": "2026-12-29",
-    "url": "https://www.louisacoffee.co/products_list/13"
-   },
-   {
-    "area": "輕食",
-    "name": "義式里肌豬",
-    "price": 82,
     "at": "2026-12-29",
     "url": "https://www.louisacoffee.co/products_list/13"
    },
@@ -446,14 +313,14 @@
    },
    {
     "area": "輕食",
-    "name": "藍莓",
+    "name": "草莓",
     "price": 55,
     "at": "2026-12-29",
     "url": "https://www.louisacoffee.co/products_list/13"
    },
    {
     "area": "輕食",
-    "name": "草莓",
+    "name": "藍莓",
     "price": 55,
     "at": "2026-12-29",
     "url": "https://www.louisacoffee.co/products_list/13"
@@ -482,90 +349,6 @@
    {
     "area": "輕食",
     "name": "火腿",
-    "price": 60,
-    "at": "2026-12-29",
-    "url": "https://www.louisacoffee.co/products_list/13"
-   },
-   {
-    "area": "輕食",
-    "name": "蔬菜",
-    "price": 60,
-    "at": "2026-12-29",
-    "url": "https://www.louisacoffee.co/products_list/13"
-   },
-   {
-    "area": "輕食",
-    "name": "鮪魚",
-    "price": 60,
-    "at": "2026-12-29",
-    "url": "https://www.louisacoffee.co/products_list/13"
-   },
-   {
-    "area": "輕食",
-    "name": "燻雞",
-    "price": 70,
-    "at": "2026-12-29",
-    "url": "https://www.louisacoffee.co/products_list/13"
-   },
-   {
-    "area": "輕食",
-    "name": "烤腿排",
-    "price": 74,
-    "at": "2026-12-29",
-    "url": "https://www.louisacoffee.co/products_list/13"
-   },
-   {
-    "area": "輕食",
-    "name": "義式里肌豬",
-    "price": 70,
-    "at": "2026-12-29",
-    "url": "https://www.louisacoffee.co/products_list/13"
-   },
-   {
-    "area": "輕食",
-    "name": "火腿",
-    "price": 65,
-    "at": "2026-12-29",
-    "url": "https://www.louisacoffee.co/products_list/13"
-   },
-   {
-    "area": "輕食",
-    "name": "蔬菜",
-    "price": 65,
-    "at": "2026-12-29",
-    "url": "https://www.louisacoffee.co/products_list/13"
-   },
-   {
-    "area": "輕食",
-    "name": "鮪魚",
-    "price": 65,
-    "at": "2026-12-29",
-    "url": "https://www.louisacoffee.co/products_list/13"
-   },
-   {
-    "area": "輕食",
-    "name": "燻雞",
-    "price": 75,
-    "at": "2026-12-29",
-    "url": "https://www.louisacoffee.co/products_list/13"
-   },
-   {
-    "area": "輕食",
-    "name": "烤腿排",
-    "price": 79,
-    "at": "2026-12-29",
-    "url": "https://www.louisacoffee.co/products_list/13"
-   },
-   {
-    "area": "輕食",
-    "name": "義式里肌豬",
-    "price": 75,
-    "at": "2026-12-29",
-    "url": "https://www.louisacoffee.co/products_list/13"
-   },
-   {
-    "area": "輕食",
-    "name": "火腿",
     "price": 75,
     "at": "2026-12-29",
     "url": "https://www.louisacoffee.co/products_list/13"
@@ -579,21 +362,7 @@
    },
    {
     "area": "輕食",
-    "name": "鮪魚",
-    "price": 75,
-    "at": "2026-12-29",
-    "url": "https://www.louisacoffee.co/products_list/13"
-   },
-   {
-    "area": "輕食",
     "name": "燻雞",
-    "price": 85,
-    "at": "2026-12-29",
-    "url": "https://www.louisacoffee.co/products_list/13"
-   },
-   {
-    "area": "輕食",
-    "name": "義式里肌豬",
     "price": 85,
     "at": "2026-12-29",
     "url": "https://www.louisacoffee.co/products_list/13"
@@ -607,6 +376,13 @@
    },
    {
     "area": "輕食",
+    "name": "義式里肌豬",
+    "price": 85,
+    "at": "2026-12-29",
+    "url": "https://www.louisacoffee.co/products_list/13"
+   },
+   {
+    "area": "輕食",
     "name": "蜂蜜",
     "price": 59,
     "at": "2026-12-29",
@@ -614,14 +390,14 @@
    },
    {
     "area": "輕食",
-    "name": "藍莓",
+    "name": "草莓",
     "price": 59,
     "at": "2026-12-29",
     "url": "https://www.louisacoffee.co/products_list/13"
    },
    {
     "area": "輕食",
-    "name": "草莓",
+    "name": "藍莓",
     "price": 59,
     "at": "2026-12-29",
     "url": "https://www.louisacoffee.co/products_list/13"
@@ -749,6 +525,209 @@
     "area": "輕食",
     "name": "蔬菜歐姆蛋",
     "price": 70,
+    "at": "2026-12-29",
+    "url": "https://www.louisacoffee.co/products_list/13"
+   },
+   {
+    "area": "輕食",
+    "name": "蜂蜜麻糬磚壓",
+    "price": 80,
+    "at": "2026-12-29",
+    "url": "https://www.louisacoffee.co/products_list/13"
+   },
+   {
+    "area": "輕食",
+    "name": "鮪魚歐姆蛋鬆餅堡",
+    "price": 80,
+    "at": "2026-12-29",
+    "url": "https://www.louisacoffee.co/products_list/13"
+   },
+   {
+    "area": "輕食",
+    "name": "火腿起司蛋瑪芬堡",
+    "price": 85,
+    "at": "2026-12-29",
+    "url": "https://www.louisacoffee.co/products_list/13"
+   },
+   {
+    "area": "輕食",
+    "name": "麥香火腿玉米蛋磚壓",
+    "price": 90,
+    "at": "2026-12-29",
+    "url": "https://www.louisacoffee.co/products_list/13"
+   },
+   {
+    "area": "輕食",
+    "name": "法式培根蔬菜三明治",
+    "price": 95,
+    "at": "2026-12-29",
+    "url": "https://www.louisacoffee.co/products_list/13"
+   },
+   {
+    "area": "輕食",
+    "name": "麥香打拋豬磚壓",
+    "price": 95,
+    "at": "2026-12-29",
+    "url": "https://www.louisacoffee.co/products_list/13"
+   },
+   {
+    "area": "輕食",
+    "name": "火腿",
+    "price": 65,
+    "at": "2026-12-29",
+    "url": "https://www.louisacoffee.co/products_list/13"
+   },
+   {
+    "area": "輕食",
+    "name": "蔬菜",
+    "price": 65,
+    "at": "2026-12-29",
+    "url": "https://www.louisacoffee.co/products_list/13"
+   },
+   {
+    "area": "輕食",
+    "name": "鮪魚",
+    "price": 65,
+    "at": "2026-12-29",
+    "url": "https://www.louisacoffee.co/products_list/13"
+   },
+   {
+    "area": "輕食",
+    "name": "燻雞",
+    "price": 75,
+    "at": "2026-12-29",
+    "url": "https://www.louisacoffee.co/products_list/13"
+   },
+   {
+    "area": "輕食",
+    "name": "義式里肌豬",
+    "price": 75,
+    "at": "2026-12-29",
+    "url": "https://www.louisacoffee.co/products_list/13"
+   },
+   {
+    "area": "輕食",
+    "name": "烤腿排",
+    "price": 80,
+    "at": "2026-12-29",
+    "url": "https://www.louisacoffee.co/products_list/13"
+   },
+   {
+    "area": "輕食",
+    "name": "植物肉排",
+    "price": 75,
+    "at": "2026-12-29",
+    "url": "https://www.louisacoffee.co/products_list/13"
+   },
+   {
+    "area": "輕食",
+    "name": "火腿",
+    "price": 70,
+    "at": "2026-12-29",
+    "url": "https://www.louisacoffee.co/products_list/13"
+   },
+   {
+    "area": "輕食",
+    "name": "蔬菜",
+    "price": 70,
+    "at": "2026-12-29",
+    "url": "https://www.louisacoffee.co/products_list/13"
+   },
+   {
+    "area": "輕食",
+    "name": "鮪魚",
+    "price": 70,
+    "at": "2026-12-29",
+    "url": "https://www.louisacoffee.co/products_list/13"
+   },
+   {
+    "area": "輕食",
+    "name": "燻雞",
+    "price": 80,
+    "at": "2026-12-29",
+    "url": "https://www.louisacoffee.co/products_list/13"
+   },
+   {
+    "area": "輕食",
+    "name": "義式里肌豬",
+    "price": 80,
+    "at": "2026-12-29",
+    "url": "https://www.louisacoffee.co/products_list/13"
+   },
+   {
+    "area": "輕食",
+    "name": "烤腿排",
+    "price": 85,
+    "at": "2026-12-29",
+    "url": "https://www.louisacoffee.co/products_list/13"
+   },
+   {
+    "area": "輕食",
+    "name": "植物肉排",
+    "price": 80,
+    "at": "2026-12-29",
+    "url": "https://www.louisacoffee.co/products_list/13"
+   },
+   {
+    "area": "輕食",
+    "name": "火腿",
+    "price": 75,
+    "at": "2026-12-29",
+    "url": "https://www.louisacoffee.co/products_list/13"
+   },
+   {
+    "area": "輕食",
+    "name": "蔬菜",
+    "price": 75,
+    "at": "2026-12-29",
+    "url": "https://www.louisacoffee.co/products_list/13"
+   },
+   {
+    "area": "輕食",
+    "name": "鮪魚",
+    "price": 75,
+    "at": "2026-12-29",
+    "url": "https://www.louisacoffee.co/products_list/13"
+   },
+   {
+    "area": "輕食",
+    "name": "燻雞",
+    "price": 85,
+    "at": "2026-12-29",
+    "url": "https://www.louisacoffee.co/products_list/13"
+   },
+   {
+    "area": "輕食",
+    "name": "義式里肌豬",
+    "price": 85,
+    "at": "2026-12-29",
+    "url": "https://www.louisacoffee.co/products_list/13"
+   },
+   {
+    "area": "輕食",
+    "name": "烤腿排",
+    "price": 90,
+    "at": "2026-12-29",
+    "url": "https://www.louisacoffee.co/products_list/13"
+   },
+   {
+    "area": "輕食",
+    "name": "植物肉排",
+    "price": 85,
+    "at": "2026-12-29",
+    "url": "https://www.louisacoffee.co/products_list/13"
+   },
+   {
+    "area": "輕食",
+    "name": "鮪魚",
+    "price": 80,
+    "at": "2026-12-29",
+    "url": "https://www.louisacoffee.co/products_list/13"
+   },
+   {
+    "area": "輕食",
+    "name": "植物肉排",
+    "price": 90,
     "at": "2026-12-29",
     "url": "https://www.louisacoffee.co/products_list/13"
    },
