@@ -1,0 +1,52 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { dishesOf, looksRight, merge, shopFrom } from '../scrape/build.ts';
+import type { Dish, Shop } from '../src/core/types.ts';
+
+const d = (n: string, p: number): Dish => ({ n, p, s: 'rice', t: 0 });
+const shop = (id: string, menu: Dish[], on = '2026-01-08'): Shop => ({ id, n: '示範餐廳', at: [25, 121.5], on, src: 'x', menu });
+const six = [d('甲飯', 80), d('乙飯', 90), d('丙飯', 100), d('丁飯', 110), d('戊飯', 120), d('己飯', 130)];
+
+test('one price a dish: sizes start from the lower, far-apart prices are left out', () => {
+  const got = dishesOf([{ name: '飯', items: [
+    { name: '示範雞腿飯', price: 100 }, { name: '示範雞腿飯', price: 120 }, { name: '示範牛肉飯', price: 90 }, { name: '示範牛肉飯', price: 400 }, { name: '示範排骨飯', price: 0 }, { name: '示範魚排飯', price: 99.5 }
+  ] }]);
+  assert.deepEqual(got.map(x => [x.n, x.p, x.f]), [['示範雞腿飯', 100, 1]]);
+});
+
+test('the delivery price goes beside the same dish; delivery-only dishes are left out', () => {
+  const got = dishesOf([
+    { name: '飯', items: [{ name: '示範雞腿飯', price: 100 }] },
+    { name: '外送平台區', items: [{ name: '示範雞腿飯', price: 130 }, { name: '示範鰻魚飯', price: 300 }] }
+  ]);
+  assert.deepEqual(got.map(x => [x.n, x.p, x.d]), [['示範雞腿飯', 100, 130]]);
+});
+
+test('a long menu gives some of every section', () => {
+  const many = (a: string, n: number) => ({ name: a, items: Array.from({ length: n }, (_, i) => ({ name: `${a}第${'甲乙丙丁戊己庚辛壬癸'[i % 10]}${'子丑寅卯辰巳'[Math.floor(i / 10)]}味炒飯`, price: 100 })) });
+  const got = dishesOf([many('東', 50), many('西', 5)]);
+  assert.equal(got.length, 40);
+  assert.equal(got.filter(x => x.n.startsWith('西')).length, 5);
+});
+
+test('a menu that shrinks or jumps in price does not look right', () => {
+  assert.ok(looksRight(six.map(x => ({ ...x, p: x.p + 10 })), six));
+  assert.ok(!looksRight(six.slice(0, 1), six));
+  assert.ok(!looksRight(six.map(x => ({ ...x, p: x.p * 3 })), six));
+});
+
+test('the last good copy stands: held once, kept when unread, let go when gone or old', () => {
+  const wild = shop('a', six.map(x => ({ ...x, p: x.p * 3 })), '2026-01-15');
+  const first = merge(new Map([['a', wild], ['b', null]]), [shop('a', six), shop('b', six), shop('c', six), shop('d', six, '2025-10-01')], '2026-01-15');
+  assert.deepEqual(first.shops.map(s => [s.id, s.menu![0].p, s.held]), [['a', 80, '2026-01-15'], ['c', 80, undefined]]);
+  // The next round says the same: it is the new price.
+  assert.equal(merge(new Map([['a', wild]]), first.shops, '2026-01-22').shops.find(s => s.id === 'a')!.menu![0].p, 240);
+});
+
+test('a shop: no phone, no test shops, and the address beats a far-off pin', () => {
+  const read = { id: '1', at: '2026-01-08', url: 'https://order.example.com/store/1', name: '假想餐廳(1/3店休)', address: '示範市示範路1號', spot: [25.1, 121.5] as [number, number], menu: [{ name: '飯', items: [{ name: '示範雞腿飯', price: 100 }] }] };
+  const s = shopFrom('x', read, [25, 121.5, 0, '示範市'])!;
+  assert.deepEqual([s.n, s.at, s.u], ['假想餐廳', [25, 121.5], '/store/1']);
+  assert.equal(shopFrom('x', { ...read, name: '測試店' }, undefined), null);
+  assert.equal(shopFrom('x', { ...read, spot: undefined }, undefined), null);
+});

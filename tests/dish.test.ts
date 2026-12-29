@@ -1,0 +1,48 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { channelOf, readDish } from '../scrape/dish.ts';
+
+const kind = (n: string, area: string, p = 120, type?: string) => readDish(n, area, p, type).kind;
+
+test('meals are meals', () => {
+  for (const [n, area, p] of [
+    ['紅燒牛肉麵', '麵類', 160], ['控肉便當', '便當', 100], ['火腿蛋炒飯', '飯類', 80], ['鮪魚蛋餅', '蛋餅', 55], ['泡菜豬肉鍋', '鍋物', 180],
+    ['松露野菇燉飯', '義大利麵/燉飯', 260], ['親子丼', '丼飯', 150], ['卡啦雞腿堡', '漢堡', 75], ['水餃10顆', '餃子', 70], ['超大盛牛肉壽喜麵', '主餐', 195]
+  ] as const) assert.equal(kind(n, area, p), 'main', n);
+});
+
+test('drinks, sides, desserts, add-ons and shop goods are not', () => {
+  for (const [n, area, want] of [
+    ['檸檬紅茶', '飲料', 'drink'], ['冰拿鐵', '咖啡', 'drink'], ['珍珠鮮奶茶', '人氣', 'drink'], ['提拉米蘇', '甜點', 'dessert'], ['花生厚片', '吐司', 'dessert'],
+    ['薯條', '炸物', 'side'], ['燙青菜', '小菜', 'side'], ['白飯', '主食', 'side'], ['加蛋', '單點', 'extra'], ['加麵', '麵類', 'extra'],
+    ['提袋', '其他', 'other'], ['咖啡豆半磅', '商品', 'other'], ['紅燒牛肉麵(冷凍)', '宅配', 'other'], ['兒童咖哩飯', '兒童餐', 'other']
+  ] as const) assert.equal(kind(n, area), want, n);
+});
+
+test('a table for two or more is not one meal', () => {
+  assert.equal(kind('四人套餐', '套餐', 1200), 'share');
+  assert.equal(kind('韓式炒飯', '雙人分享餐', 500), 'share');
+});
+
+test('a name that does not say what is on the plate is left out', () => {
+  for (const n of ['A餐', '5號餐', '主廚特餐', '每日套餐', '鍋燒系列', '便當']) assert.equal(kind(n, '套餐', 150, 'combo'), 'other', n);
+});
+
+test('the dish is named without the menu’s numbers, marks and small print', () => {
+  const name = (n: string) => readDish(n, '飯類', 120).name;
+  assert.equal(name('A1. 打拋豬肉飯'), '打拋豬肉飯');
+  assert.equal(name('【新品】椒麻雞飯'), '椒麻雞飯');
+  assert.equal(name('外帶-咖哩雞飯'), '咖哩雞飯');
+  assert.equal(name('雞腿飯(附例湯、小菜)'), '雞腿飯');
+  assert.equal(name('海南雞飯 Hainanese Chicken Rice'), '海南雞飯');
+  assert.equal(name('滷肉飯(大)'), '滷肉飯(大)');
+  assert.equal(name('3人份炒飯'), '3人份炒飯');
+});
+
+test('a delivery-app list is told from the shop’s own', () => {
+  assert.equal(channelOf('雞腿飯', '外送平台區'), 'delivery');
+  assert.equal(channelOf('DEL-雞腿飯', '飯'), 'delivery');
+  assert.equal(channelOf('外帶-雞腿飯', '飯'), 'takeout');
+  assert.equal(channelOf('雞腿飯', '外帶/外送'), 'any');
+  assert.equal(channelOf('雞腿飯', '飯'), 'any');
+});

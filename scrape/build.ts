@@ -15,7 +15,7 @@ import type { Dish, Shop } from '../src/core/types.ts';
 
 export const KEEP_DAYS = 45;
 const MAX_DISHES = 40;
-const NOT_A_SHOP = /測試|test|demo|教育訓練|範例|示範|ichef|停業|歇業|已結束|暫停營業/i;
+const NOT_A_SHOP = /測試|\btest\b|\bdemo\b|教育訓練|範例|示範|ichef|停業|歇業|已結束|暫停營業/i;
 type Kept = Shop & { held?: string };
 
 const metres = (a: [number, number], b: [number, number]) =>
@@ -71,13 +71,17 @@ export function looksRight(now: Dish[], was: Dish[]): boolean {
 }
 
 export function shopFrom(src: string, r: Read, geo: [number, number, number, string] | undefined): Shop | null {
-  const name = tidy(r.name ?? '').slice(0, 40);
+  // A notice in the name (公休, 店休, 請先來電) is this week's, not the shop's.
+  const name = tidy(r.name ?? '').replace(/\s*[(（【\[][^)）】\]]*(?:店休|公休|休息|休假|請|暫停|年假)[^)）】\]]*[)）】\]]/g, '').slice(0, 40).trim();
   if (r.gone || !r.menu || !name || NOT_A_SHOP.test(name)) return null;
   const door = geo && ([geo[0], geo[1]] as [number, number]);
   // The platform's pin, unless the shop's own address says somewhere else.
   const at = door && r.spot && metres(door, r.spot) > 800 ? door : (r.spot ?? door);
   const menu = dishesOf(r.menu);
-  if (!at || !menu.length) return null;
+  // Mostly drinks, cakes or shelves of goods: one stray 飯 doesn't make it a place to eat.
+  const items = r.menu.flatMap(c => c.items);
+  const goods = items.filter(i => /\d{8}|公分|\bcm\b|毫升瓶/i.test(i.name)).length;
+  if (!at || !menu.length || goods > items.length * 0.1 || (menu.length < 3 && menu.length < items.length * 0.15) || menu.length < items.length * 0.04) return null;
   const m: NonNullable<Shop['m']> = {};
   if (r.dineIn !== undefined) m.in = r.dineIn ? 1 : 0;
   if (r.takeout !== undefined) m.out = r.takeout ? 1 : 0;

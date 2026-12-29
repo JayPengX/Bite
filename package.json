@@ -1,5 +1,20 @@
 {
   "name": "bite",
   "private": true,
-  "type": "module"
+  "type": "module",
+  "engines": {
+    "node": ">=22.18"
+  },
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build && node tools/worker.mjs",
+    "preview": "vite preview",
+    "check": "tsc --noEmit",
+    "test": "node --import ./tests/no-net.mjs --test 'tests/*.test.ts'"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.6"
+  }
 }

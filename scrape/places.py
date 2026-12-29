@@ -1,7 +1,7 @@
 """What the map gives Bite: places to start from, the restaurants near you
 when no menu is known, and where the chains' branches are.
 
-    python scrape/places.py    -> .cache/spots.json, .cache/food.json, .cache/branches.json, .cache/links.json
+    python scrape/places.py    -> .cache/spots.json, .cache/food.json, .cache/branches.json
 """
 import json
 import math
@@ -72,11 +72,19 @@ def spot(name, kind, lat, lng, r=900):
     spots.append([name, f'{county}{district}' if county != district else county, round(lat, 4), round(lng, 4), kind])
 
 
+# High-speed stations share a name with the old station in town, kilometres away.
+HSR = {'桃園': (25.0130, 121.2149), '新竹': (24.8081, 121.0403), '苗栗': (24.6056, 120.8253), '臺中': (24.1121, 120.6157), '彰化': (23.8743, 120.5746),
+       '雲林': (23.7362, 120.4166), '嘉義': (23.4595, 120.3234), '臺南': (22.9252, 120.2857)}
+for name, (lat, lng) in HSR.items():
+    spot(f'高鐵{name}站', 'rail', lat, lng)
 for cls, x, y, name in db.execute(f"""SELECT class, x, y, names.primary FROM {I} WHERE class IN ('railway_station', 'subway_station')
     AND names.primary IS NOT NULL AND x > 119.4 ORDER BY class""").fetchall():
     n = name.replace('台', '臺') if name.startswith('台') else name
     if re.fullmatch(r'[\u4e00-\u9fff/．·（）()A-Za-z0-9]{1,14}', n) and where((y, x))[0]:
-        spot(re.sub(r'(?<=.)(?:車站|站)$', '', n) + '站', 'rail' if cls == 'railway_station' else 'metro', y, x)
+        stem = re.sub(r'(?<=.)(?:車站|站)$', '', n).removeprefix('高鐵')
+        if stem in HSR and metres(HSR[stem], (y, x)) < 1500:
+            continue
+        spot(stem + '站', 'rail' if cls == 'railway_station' else 'metro', y, x)
 for name, county, lat, lng in districts:
     spots.append([name if name != county else county, county, lat, lng, 'district'])
 for name, x, y in db.execute(f"""SELECT names.primary, x, y FROM {P} WHERE addresses[1].country = 'TW' AND confidence > 0.85
@@ -118,8 +126,5 @@ for key, name, kind, sure, x, y in keyed:
     out.append([name, round(y, 5), round(x, 5)])
 json.dump(out, open('.cache/food.json', 'w'), ensure_ascii=False)
 
-HOSTS = ('store.dudooeat.com', 'iding.tw', 'order.quickclick.cc')
-links = {u for (w,) in db.execute(f'SELECT websites FROM {P} WHERE websites IS NOT NULL').fetchall() for u in w if any(h in u for h in HOSTS)}
-json.dump(sorted(links), open('.cache/links.json', 'w'))
 print(len(spots), 'places to start from,', len(out), 'restaurants,', sum(map(len, branches.values())), 'chain branches')
 print({k: len(v) for k, v in branches.items()})
