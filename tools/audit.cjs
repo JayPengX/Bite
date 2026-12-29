@@ -32,18 +32,24 @@ const fold = s => s.normalize('NFKC').replace(/[\p{Cf}]/gu, '').replace(/\n+/g, 
       let ok = false, text = '', shut = false;
       try {
         await p.goto(x.url, { waitUntil: 'domcontentloaded', timeout: 30_000 });
-        for (let i = 0; i < 22 && !ok; i++) {
+        let last = -1;
+        // To the end of the page: some menus run to thirty screens and draw only what shows.
+        for (let i = 0, same = 0; i < 80 && same < 6 && !ok; i++) {
           text = fold(await p.innerText('body'));
-          shut ||= /不開放線上訂購|店休中/.test(text);
+          shut ||= /不開放線上訂購|店休中|無可用菜單/.test(text);
           for (let at = text.indexOf(name); at >= 0 && !ok; at = text.indexOf(name, at + 1)) ok = price.test(text.slice(at + name.length, at + name.length + 260));
           if (!ok) { // A notice over the page (休息中…) stops it scrolling.
             await p.evaluate(() => { for (const d of document.querySelectorAll('[role=dialog], .modal')) d.style.display = 'none'; document.body.style.overflow = document.documentElement.style.overflow = 'auto'; window.scrollBy(0, 1300); });
-            await p.waitForTimeout(450);  }
+            const at = await p.evaluate(() => window.scrollY);
+            same = at === last ? same + 1 : 0;
+            last = at;
+            await p.waitForTimeout(350); }
         }
       } catch (e) { text = `!${e.message.slice(0, 80)}`; }
       if (ok) good++;
       // Pages that hide the menu out of hours, or that need a host this machine can't reach.
-      else if (shut || x.site === 'dudoo') unseen.push(x.who);
+      // Served at another time of day: iDing's page shows only what is on now.
+      else if (shut || (x.site === 'iding' && x.d.w !== undefined) || x.site === 'dudoo') unseen.push(x.who);
       else bad.push(`${x.d.n} $${x.d.p}${x.d.f ? '起' : ''} · ${x.who} · ${x.url} · ${text.includes(name) ? `on the page: …${text.slice(text.indexOf(name), text.indexOf(name) + 90)}` : `name not found (${text.length} letters) ${text[0] === '!' ? text : ''}`}`);
     }
   }));

@@ -48,7 +48,7 @@ const mins = (s: string) => +s.slice(0, 2) * 60 + +s.slice(3, 5);
 type Menu = ReturnType<typeof idingMenu>;
 
 /** Some shops swap menus through the day, and the page gives one moment's. Asks
- *  as each opening starts and ends and at noon, then closes in on any change. */
+ *  as each opening starts and ends, and at noon in a long day, then closes in on any change. */
 export async function throughTheDay(hours: Hours[], day: number, at: (time: string) => Promise<Menu | null>): Promise<(Menu[number] & { h?: Hours[] })[] | null> {
   const open = hours.filter(h => h.days.includes(day)).map(h => [mins(h.start), mins(h.end) || 1440]).filter(([s, e]) => e - s >= 60).sort((a, b) => a[0] - b[0]);
   const seen: { t: number; menu: Menu; key: string }[] = [];
@@ -61,7 +61,7 @@ export async function throughTheDay(hours: Hours[], day: number, at: (time: stri
   };
   const parts: [number, number, Menu][] = [];
   for (const [s, e] of open) {
-    const marks = [...new Set([s + 15, ...(s + 60 < 720 && e - 60 > 720 ? [720] : []), e - 30])];
+    const marks = [...new Set([s + 15, ...(e - s > 600 && s + 60 < 720 && e - 60 > 720 ? [720] : []), e - 30])];
     let from = s, last = await ask(marks[0]);
     if (!last) return null;
     for (const m of marks.slice(1)) {

@@ -33,8 +33,8 @@ Each shop's own prices, read from the same data its ordering page shows.
 
 | Source | Shops listed | What it gives |
 | --- | --- | --- |
-| iCHEF 線上點餐 (`shop.ichefpos.com`) | 16,698 | menu, prices, address, hours, takeaway or delivery. No location: the address is placed on the map |
-| iDing 愛點餐 (`iding.tw`) | 1,108 | mostly breakfast shops; menu, prices, location, hours. The page hides the menu outside opening hours, and a shop with a morning and an evening menu gives only the one on when it is read |
+| iCHEF 線上點餐 (`shop.ichefpos.com`) | 16,698 | menu, prices, address, hours, when each part of the menu is served, takeaway or delivery. No location: the address is placed on the map |
+| iDing 愛點餐 (`iding.tw`) | 1,108 | mostly breakfast shops; menu, prices, location, hours. The page hides the menu outside opening hours. A shop with a morning and an evening menu is asked at each part of its day |
 | 肚肚 (`store.dudooeat.com`) | 305 | menu, prices by size, location, hours. No public list: shops are found from the map's links |
 | QuickClick 快一點 (`order.quickclick.cc`) | 20 | menu, prices, location. Found from the map's links |
 
