@@ -1,7 +1,7 @@
-"""Taiwan's food places and house numbers from Overture Maps (open data on
+"""Taiwan's food places, house numbers, stations and districts from Overture Maps (open data on
 Amazon's public bucket): only the row groups that touch Taiwan are read.
 
-    python scrape/overture.py            -> .cache/places.parquet, .cache/addresses.parquet
+    python scrape/overture.py [--no-addresses]   -> .cache/*.parquet
 """
 import concurrent.futures as cf
 import os
@@ -15,6 +15,8 @@ import pyarrow.parquet as pq
 BOX = (118.0, 122.2, 21.7, 26.5)
 KEEP = {
     'place': ['id', 'names', 'brand', 'addresses', 'taxonomy', 'confidence', 'operating_status', 'websites', 'bbox'],
+    'division': ['names', 'subtype', 'class', 'country', 'hierarchies', 'bbox'],
+    'infrastructure': ['names', 'subtype', 'class', 'bbox'],
     'address': ['street', 'number', 'unit', 'address_levels', 'country', 'bbox'],
 }
 
@@ -70,7 +72,11 @@ if __name__ == '__main__':
     s3 = bucket()
     release = newest(s3)
     n = read(s3, release, 'places', 'place', '.cache/places.parquet')
-    m = read(s3, release, 'addresses', 'address', '.cache/addresses.parquet')
+    read(s3, release, 'divisions', 'division', '.cache/divisions.parquet')
+    read(s3, release, 'base', 'infrastructure', '.cache/infra.parquet')
+    m = 5_000_000
+    if '--no-addresses' not in sys.argv:
+        m = read(s3, release, 'addresses', 'address', '.cache/addresses.parquet')
     if n < 500_000 or m < 5_000_000:
         sys.exit('far fewer rows than Taiwan has: not used')
     open('.cache/overture.txt', 'w').write(release)

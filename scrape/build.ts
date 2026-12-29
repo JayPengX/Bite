@@ -1,0 +1,146 @@
+// node scrape/build.ts: what was read this round + last round's good copy
+//   → data/menus.ndjson.gz, one restaurant a line, main dishes only.
+//
+// A new reading replaces the last only when it looks right. A shop that could
+// not be read keeps its last menu for a while; one whose prices or dishes jump
+// is held back once, and believed when the next round says the same.
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { pathToFileURL } from 'node:url';
+import { gunzipSync, gzipSync } from 'node:zlib';
+import { channelOf, readDish, tidy, type Channel } from './dish.ts';
+import type { Shop as Read } from './shop.ts';
+import { SOURCES } from './sources/index.ts';
+import { tagsOf } from '../src/core/tags.ts';
+import type { Dish, Shop } from '../src/core/types.ts';
+
+export const KEEP_DAYS = 45;
+const MAX_DISHES = 40;
+const NOT_A_SHOP = /測試|test|demo|教育訓練|範例|示範|ichef|停業|歇業|已結束|暫停營業/i;
+type Kept = Shop & { held?: string };
+
+const metres = (a: [number, number], b: [number, number]) =>
+  Math.hypot((a[0] - b[0]) * 110_600, (a[1] - b[1]) * 111_300 * Math.cos((a[0] * Math.PI) / 180));
+export const days = (from: string, to: string) => Math.round((Date.parse(to) - Date.parse(from)) / 86_400_000);
+
+/** One shop's menu down to the meals on it, each with one price it is sure of. */
+export function dishesOf(menu: NonNullable<Read['menu']>): Dish[] {
+  interface Seen { dish: Dish; prices: Partial<Record<Channel, Set<number>>>; area: string }
+  const by = new Map<string, Seen>();
+  for (const { name: area, items } of menu)
+    for (const i of items) {
+      if (!(i.price > 0) || i.price !== Math.round(i.price)) continue;
+      const r = readDish(i.name, area, i.price, i.type);
+      if (r.kind !== 'main') continue;
+      const key = r.name.replace(/[\s()（）]/g, '');
+      const s = by.get(key) ?? { dish: { n: r.name, p: 0, s: r.style!, t: tagsOf(r.name, area) }, prices: {}, area };
+      (s.prices[channelOf(i.name, area)] ??= new Set()).add(i.price);
+      by.set(key, s);
+    }
+  const out: (Seen & { dish: Dish })[] = [];
+  for (const s of by.values()) {
+    const { delivery, ...rest } = s.prices;
+    const own = rest.any ?? rest.takeout ?? rest['dine-in'];
+    // Only on the delivery apps' list: no price to pay at the shop is known.
+    if (!own) continue;
+    s.dish.p = Math.min(...own);
+    if (own.size > 1) {
+      // Two sizes are a price it starts from; far apart they are two dishes.
+      if (Math.max(...own) > s.dish.p * 2) continue;
+      s.dish.f = 1;
+    } else if (delivery?.size === 1) s.dish.d = [...delivery][0];
+    out.push(s);
+  }
+  if (out.length <= MAX_DISHES) return out.map(s => s.dish);
+  // Too many: some from every section, not the first section whole.
+  const areas = new Map<string, Seen[]>();
+  for (const s of out) areas.set(s.area, [...(areas.get(s.area) ?? []), s]);
+  const picked: Dish[] = [];
+  for (let i = 0; picked.length < MAX_DISHES; i++)
+    for (const a of areas.values()) if (a[i] && picked.length < MAX_DISHES) picked.push(a[i].dish);
+  return picked;
+}
+
+/** Does this reading look like the same shop a week on? */
+export function looksRight(now: Dish[], was: Dish[]): boolean {
+  if (was.length >= 6 && now.length < was.length * 0.3) return false;
+  const old = new Map(was.map(d => [d.n, d.p]));
+  const jumps = now.flatMap(d => (old.has(d.n) ? [d.p / old.get(d.n)!] : [])).sort((a, b) => a - b);
+  if (jumps.length < 3) return true;
+  const mid = jumps[jumps.length >> 1];
+  return mid > 0.6 && mid < 1.7;
+}
+
+export function shopFrom(src: string, r: Read, geo: [number, number, number, string] | undefined): Shop | null {
+  const name = tidy(r.name ?? '').slice(0, 40);
+  if (r.gone || !r.menu || !name || NOT_A_SHOP.test(name)) return null;
+  const door = geo && ([geo[0], geo[1]] as [number, number]);
+  // The platform's pin, unless the shop's own address says somewhere else.
+  const at = door && r.spot && metres(door, r.spot) > 800 ? door : (r.spot ?? door);
+  const menu = dishesOf(r.menu);
+  if (!at || !menu.length) return null;
+  const m: NonNullable<Shop['m']> = {};
+  if (r.dineIn !== undefined) m.in = r.dineIn ? 1 : 0;
+  if (r.takeout !== undefined) m.out = r.takeout ? 1 : 0;
+  if (r.delivery !== undefined) m.del = r.delivery ? 1 : 0;
+  const h = (r.hours ?? []).filter(x => x.days.length && /^\d\d:\d\d$/.test(x.start) && /^\d\d:\d\d$/.test(x.end));
+  return {
+    id: `${src}:${r.id}`, n: name, ...(r.address ? { a: tidy(r.address).slice(0, 60) } : {}), at, on: r.at, src,
+    u: new URL(r.url).pathname, ...(h.length ? { h } : {}), m, menu
+  };
+}
+
+export function merge(read: Map<string, Shop | null>, last: Kept[], today: string) {
+  const out: Kept[] = [];
+  const count = { fresh: 0, kept: 0, held: 0, gone: 0, old: 0 };
+  const was = new Map(last.map(s => [s.id, s]));
+  for (const [id, s] of read) {
+    const w = was.get(id);
+    was.delete(id);
+    if (!s) { count.gone++; continue; }
+    if (w && !w.held && !looksRight(s.menu!, w.menu!)) {
+      out.push({ ...w, held: today });
+      count.held++;
+    } else {
+      out.push(s);
+      count.fresh++;
+    }
+  }
+  for (const w of was.values())
+    if (days(w.on, today) <= KEEP_DAYS) { out.push(w); count.kept++; }
+    else count.old++;
+  return { shops: out, count };
+}
+
+const lines = (f: string) => (existsSync(f) ? readFileSync(f, 'utf8').split('\n').filter(Boolean).map(l => JSON.parse(l)) : []);
+export const readMenus = (f = 'data/menus.ndjson.gz'): Kept[] =>
+  existsSync(f) ? gunzipSync(readFileSync(f)).toString('utf8').split('\n').filter(Boolean).map(l => JSON.parse(l)) : [];
+
+function main() {
+  const geo = JSON.parse(readFileSync('.cache/geo.json', 'utf8'));
+  const on = new Set(SOURCES.map(s => s.id));
+  const last = readMenus().filter(s => on.has(s.src));
+  const read = new Map<string, Shop | null>();
+  for (const src of on) {
+    const got = lines(`.cache/${src}.jsonl`) as Read[];
+    let n = 0;
+    const mine = new Map<string, Shop | null>();
+    for (const r of got) {
+      const s = shopFrom(src, r, geo[`${src}:${r.id}`]);
+      if (s) n++;
+      mine.set(`${src}:${r.id}`, s);
+    }
+    const before = last.filter(s => s.src === src).length;
+    // Shops leaving in a crowd is the source changing under us, not a closing wave.
+    const gone = last.filter(s => s.src === src && mine.get(s.id) === null).length;
+    if (before > 20 && gone > before * 0.3) console.log(`!! ${src}: ${gone} of ${before} shops would vanish; last round kept`);
+    else for (const [k, v] of mine) read.set(k, v);
+    console.log(`${src}: ${got.length} read, ${n} with meals and a place`);
+  }
+  const today = new Date(Date.now() + 8 * 3_600_000).toISOString().slice(0, 10);
+  const { shops, count } = merge(read, last, today);
+  shops.sort((a, b) => (a.id < b.id ? -1 : 1));
+  writeFileSync('data/menus.ndjson.gz', gzipSync(shops.map(s => JSON.stringify(s)).join('\n') + '\n', { level: 9 }));
+  console.log(count, shops.length, 'restaurants,', shops.reduce((n, s) => n + s.menu!.length, 0), 'dishes,', shops.reduce((n, s) => n + s.menu!.filter(d => d.d).length, 0), 'with a delivery price');
+  if (last.length > 100 && shops.length < last.length * 0.6) throw new Error('far fewer restaurants than last round');
+}
+if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) main();

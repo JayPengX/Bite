@@ -1,0 +1,50 @@
+// What every ordering platform's reader gives back: one real restaurant, where
+// it says it is, when it says it opens, and its own menu and prices.
+import type { httpFor } from './http.ts';
+
+export interface Hours { days: number[]; start: string; end: string }
+export interface Line { name: string; price: number; type?: string }
+export interface Shop {
+  id: string;
+  at: string;
+  url: string;
+  gone?: true;
+  name?: string;
+  address?: string;
+  /** Where the platform itself pins the shop, when it does. */
+  spot?: [number, number];
+  takeout?: boolean;
+  dineIn?: boolean;
+  delivery?: boolean;
+  hours?: Hours[];
+  menu?: { name: string; items: Line[] }[];
+}
+export type Http = ReturnType<typeof httpFor>;
+export interface Source {
+  id: string;
+  name: string;
+  hosts: string[];
+  gapMs: number;
+  /** Shops this source has; `linked` are the platform's own links on the map's places. */
+  list(h: Http, linked: string[]): Promise<string[]>;
+  read(h: Http, id: string, today: string): Promise<Shop | null>;
+}
+
+export const parsed = (s: string): any => {
+  try {
+    return JSON.parse(s);
+  } catch {
+    return null;
+  }
+};
+export const spotOf = (lat: unknown, lng: unknown): [number, number] | undefined => {
+  const a = Number(lat), b = Number(lng);
+  return a > 21 && a < 27 && b > 117 && b < 123 ? [+a.toFixed(5), +b.toFixed(5)] : undefined;
+};
+const DAYS = '一二三四五六日';
+/** 週一 ~ 週四 → [1,2,3,4] */
+export const daysIn = (s: string) => {
+  const at = [...s.matchAll(/[週周]([一二三四五六日])/g)].map(m => DAYS.indexOf(m[1]) + 1);
+  if (!/[~～\-－]/.test(s) || at.length !== 2 || at[0] > at[1]) return at;
+  return Array.from({ length: at[1] - at[0] + 1 }, (_, i) => at[0] + i);
+};

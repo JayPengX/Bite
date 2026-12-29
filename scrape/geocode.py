@@ -3,18 +3,23 @@ house-number file has it, else the nearest door on the same street within 10
 numbers, else a place of the map's own at that door or of that very name in
 the same county (the file has no 宜蘭縣, 南投縣 or 嘉義市). An address that could be two places is left out, never guessed.
 
-    python scrape/geocode.py .cache/shops.jsonl .cache/geo.json
+    python scrape/geocode.py    .cache/<source>.jsonl -> .cache/geo.json
 """
 import json
-import sys
+import os
 
 import duckdb
 
 from address import COUNTIES, name_key, parse
 
-src, out = sys.argv[1:3]
-rows = []
-shops = [json.loads(line) for line in open(src)]
+rows, shops = [], {}
+for src in ('ichef', 'dudoo', 'iding', 'quickclick'):
+    if os.path.exists(f'.cache/{src}.jsonl'):
+        for line in open(f'.cache/{src}.jsonl'):
+            s = json.loads(line)
+            if s.get('menu'):
+                shops[f"{src}:{s['id']}"] = {'id': f"{src}:{s['id']}", 'name': s['name'], 'address': s['address']}
+shops = list(shops.values())
 for r in shops:
     p = parse(r.get('address'))
     if p:
@@ -83,5 +88,5 @@ for i, r in left.items():
     if spot:
         d = at[i][1] if i in at and at[i][1] else ''
         geo[i] = [*spot, 0, county + d]
-json.dump(geo, open(out, 'w'), ensure_ascii=False)
+json.dump(geo, open('.cache/geo.json', 'w'), ensure_ascii=False)
 print(f'{len(rows)} addresses read, {len(geo)} on the map, {doors} by house number, {len(geo) - doors} by the places')
