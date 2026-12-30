@@ -97,6 +97,7 @@ test('the plainest dishes count, by review and by sign', () => {
 
 test('a dish keeps its own name', () => {
   assert.equal(plainly('客家小炒'), '客家小炒');
+  assert.equal(plainly('推關東壽喜豬肉鍋'), '關東壽喜豬肉鍋');
   assert.equal(plainly('一碗牛肉麵'), '牛肉麵');
   assert.equal(plainly('滷肉飯小碗'), '滷肉飯');
   assert.equal(plainly('大腸麵線'), '大腸麵線');

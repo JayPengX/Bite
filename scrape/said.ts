@@ -26,6 +26,7 @@ const VAGUE = /^(?:豆漿|早餐|素食|蔬食|麵食|海鮮|香腸|細麵|粗�
 
 /** The dish alone: no bowl size, no 'one bowl of', one spelling. */
 export const plainly = (n: string) => n
+  .replace(/^(?:推薦?|new|hot|[★☆●◎※])\s*(?=\p{Script=Han}{3})/iu, '')
   .replace(/^(?:一?[碗份盤個]|一[客盒]|[大小中]碗的?|外帶|內用|現[點煮炒做烤]|手工製作|經典傳統|傳統經典)(?=\p{Script=Han}{3})/u, '')
   .replace(/\s*[(（][大中小碗]?[)）]$|(?<=\p{Script=Han}{3})(?:[大中小]碗|[一1]?[碗份]|\s*附湯|一律|套餐|[大小]的)$|\s[大中小]$/u, '')
   .replace(/^裝(?=\p{Script=Han}{3})|(?<=\p{Script=Han}{4})盤$/u, '').replace(/魯肉(?=飯|便當)/, '滷肉').replace(/肉臊/, '肉燥').trim();
@@ -47,7 +48,7 @@ const SIGN = [...STYLE_OF.keys()].filter(n => !/^(?:炒蛋|麵食|細麵|粗麵|
   .sort((a, b) => b.length - a.length);
 /** The dishes a shop's own name says it makes. */
 export function onSign(name: string): Named[] {
-  let left = tidy(name).replace(/魯肉飯/g, '滷肉飯').replace(/鷄/g, '雞').replace(/飯包/g, '便當').replace(/(?:沒有|不|未|無)(?:賣|供應|提供)[^)）】]*/g, '');
+  let left = tidy(name).replace(/魯肉飯/g, '滷肉飯').replace(/鷄/g, '雞').replace(/[塩盐]/g, '鹽').replace(/飯包/g, '便當').replace(/餃子館/g, '水餃館').replace(/(?:沒有|不|未|無)(?:賣|供應|提供)[^)）】]*/g, '');
   const out: Named[] = [];
   for (const n of SIGN) {
     const at = left.indexOf(n);
@@ -56,7 +57,7 @@ export function onSign(name: string): Named[] {
     const s = STYLE_OF.get(n) ?? readDish(n, '主餐', 120).style;
     if (s && n !== '韓式料理') out.push({ n, s, v: 0 });
   }
-  if (!out.length) for (const [re, n, s] of [[/鍋燒/, '鍋燒麵', 'noodle'], [/[碳炭]烤|串烤/, '燒烤', 'japanese'], [/麵(?:館|店|攤|食館|屋)|拌麵|麵$/, '麵', 'noodle'], [/熱炒|快炒/, '熱炒', 'rice'], [/素食|蔬食/, '素食', 'light'], [/麻辣/, '麻辣鍋', 'hotpot'], [/涮涮/, '涮涮鍋', 'hotpot'], [/[鍋火]鍋|鍋物|個人鍋|鍋$/, '火鍋', 'hotpot'], [/羹/, '羹', 'soup'], [/烤魚/, '烤魚', 'rice'], [/麵[舖鋪坊莊王]|製麵/, '麵', 'noodle'], [/居酒屋|串/, '居酒屋料理', 'japanese'], [/海產|海鮮/, '海鮮料理', 'rice'], [/越南|越式|台越/, '越南料理', 'noodle'], [/泰式|泰食|泰國/, '泰國料理', 'rice'], [/川菜|四川/, '川菜', 'rice'], [/台菜|臺菜|合菜/, '台菜', 'rice'], [/義式|歐風|歐陸/, '義大利料理', 'western'], [/韓式|韓國/, '韓國料理', 'rice'], [/客家/, '客家菜', 'rice'], [/港式|茶餐廳/, '港式料理', 'rice'], [/早餐|早點|晨食/, '早餐', 'breakfast'], [/早午餐|brunch/i, '早午餐', 'western'], [/簡餐|快餐/, '簡餐', 'rice']] as [RegExp, string, Style][])
+  if (!out.length) for (const [re, n, s] of [[/鍋燒/, '鍋燒麵', 'noodle'], [/[碳炭]烤|串烤/, '燒烤', 'japanese'], [/麵(?:館|店|攤|食館|屋)|拌麵|麵$/, '麵', 'noodle'], [/熱炒|快炒/, '熱炒', 'rice'], [/素食|蔬食/, '素食', 'light'], [/麻辣/, '麻辣鍋', 'hotpot'], [/涮涮/, '涮涮鍋', 'hotpot'], [/[鍋火]鍋|鍋物|個人鍋|鍋$/, '火鍋', 'hotpot'], [/羹/, '羹', 'soup'], [/烤魚/, '烤魚', 'rice'], [/麵[舖鋪坊莊王]|製麵/, '麵', 'noodle'], [/居酒屋|串/, '居酒屋料理', 'japanese'], [/海產|海鮮/, '海鮮料理', 'rice'], [/越南|越式|台越/, '越南料理', 'noodle'], [/泰式|泰食|泰國/, '泰國料理', 'rice'], [/川菜|四川/, '川菜', 'rice'], [/台菜|臺菜|合菜/, '台菜', 'rice'], [/義式|歐風|歐陸/, '義大利料理', 'western'], [/韓式|韓國/, '韓國料理', 'rice'], [/客家/, '客家菜', 'rice'], [/港式|茶餐廳/, '港式料理', 'rice'], [/飯麵/, '麵', 'noodle'], [/早餐|早點|晨食/, '早餐', 'breakfast'], [/早午餐|brunch/i, '早午餐', 'western'], [/簡餐|快餐/, '簡餐', 'rice'], [/小吃/, '台灣小吃', 'snack'], [/海鮮|漁港/, '海鮮料理', 'rice'], [/餐盒|餐包/, '便當', 'rice']] as [RegExp, string, Style][])
     if (re.test(left)) { out.push({ n, s, v: /^(?:鍋燒麵|麻辣鍋|涮涮鍋|火鍋|烤魚|燒烤)$/.test(n) ? 0 : -1 }); break; }
   return out.slice(0, 4);
 }
@@ -120,7 +121,7 @@ export function mealsOf(name: string, seen: NonNullable<Read['seen']>, menu: Nam
   const more = [...said, ...plated(seen.plates ?? [], name).filter(x => !said.some(y => y.n === x.n))];
   // With a proper menu in hand, a bare word (炒飯) adds nothing to 蝦仁炒飯.
   const out = [...known, ...more.filter(x => !known.some(y => y.n.includes(x.n))), ...sign.filter(x => ![...known, ...more].some(y => y.n.includes(x.n)))];
-  const tidyOut = out.flatMap(x => { const n = plainly(x.n); return n.length > 1 && !(x.v !== 0 && TALK.test(n)) ? [{ ...x, n }] : []; });
+  const tidyOut = out.flatMap(x => { const n = plainly(x.n); return (n.length > 1 || x.v === -1) && !(x.v !== 0 && TALK.test(n)) ? [{ ...x, n }] : []; });
   const kept = tidyOut.filter((x, i) => tidyOut.findIndex(y => y.n === x.n) === i).slice(0, Math.max(8, Math.min(known.length + 3, 30)));
   // A kind of food says nothing once a dish is known.
   const dishes = kept.filter(x => x.v !== -1);
