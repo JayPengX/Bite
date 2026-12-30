@@ -135,22 +135,26 @@ export const gmaps: Source = {
   async list() {
     const all: [string, number, number][] = existsSync('.cache/food.json') ? JSON.parse(readFileSync('.cache/food.json', 'utf8')) : [];
     const have: Record<string, [string, number, number][]> = existsSync('.cache/covered.json') ? JSON.parse(readFileSync('.cache/covered.json', 'utf8')) : {};
-    // Places Google named beside others, that the map doesn't have.
-    const found = new Map<string, [string, number, number]>();
+    // Places Google itself showed: beside others, or to scrape/sweep.ts block by block.
+    const found = new Map<string, [string, number, number]>(), seen = new Set<string>(), read = new Set<string>();
     if (existsSync('.cache/gmaps.jsonl'))
-      for (const l of readFileSync('.cache/gmaps.jsonl', 'utf8').split('\n').filter(Boolean))
-        for (const n of (JSON.parse(l) as Shop).near ?? []) found.set(n.fid, [n.name, ...n.at]);
-    // And everything scrape/sweep.ts saw, block by block.
+      for (const l of readFileSync('.cache/gmaps.jsonl', 'utf8').split('\n').filter(Boolean)) {
+        const r = JSON.parse(l) as Shop;
+        read.add(r.id);
+        if (r.seen) seen.add(r.seen.fid);
+        for (const n of r.near ?? []) found.set(n.fid, [n.name, ...n.at]);
+      }
     if (existsSync('.cache/sweep.jsonl'))
       for (const l of readFileSync('.cache/sweep.jsonl', 'utf8').split('\n').filter(Boolean))
         for (const [fid, name, a, b] of JSON.parse(l).near) found.set(fid, [name, a, b]);
     const cell = (a: number, b: number) => `${Math.round(a * 400)}_${Math.round(b * 400)}`;
-    const mapped = new Map<string, [string, number, number][]>();
-    for (const f of all) mapped.set(cell(f[1], f[2]), [...(mapped.get(cell(f[1], f[2])) ?? []), f]);
-    const fresh = [...found.values()].filter(([n, a, b]) => ![-1, 0, 1].some(i => [-1, 0, 1].some(j =>
-      (mapped.get(cell(a + i / 400, b + j / 400)) ?? []).some(f => metres([f[1], f[2]], [a, b]) < 150 && sameName(f[0], n)))));
-    return [...all, ...fresh].filter(([n, a, b]) => !NOT_A_MEAL.test(n) &&
-      ![-1, 0, 1].some(i => [-1, 0, 1].some(j => (have[cell(a + i / 400, b + j / 400)] ?? []).some(s => metres([s[1], s[2]], [a, b]) < 150 && sameName(s[0], n))))
+    const by = new Map<string, [string, number, number][]>();
+    for (const f of found.values()) by.set(cell(f[1], f[2]), [...(by.get(cell(f[1], f[2])) ?? []), f]);
+    const beside = (grid: (k: string) => [string, number, number][] | undefined, [n, a, b]: [string, number, number]) =>
+      [-1, 0, 1].some(i => [-1, 0, 1].some(j => (grid(cell(a + i / 400, b + j / 400)) ?? []).some(s => metres([s[1], s[2]], [a, b]) < 150 && sameName(s[0], n))));
+    // One place once: by Google's own entry where it has shown one.
+    return [...all.filter(f => read.has(`${f[1]},${f[2]},${f[0]}`) || !beside(k => by.get(k), f)), ...[...found].filter(([fid]) => !seen.has(fid)).map(([, f]) => f)]
+      .filter(f => !NOT_A_MEAL.test(f[0]) && !beside(k => have[k], f)
     ).map(([n, a, b]) => `${a},${b},${n}`);
   },
   async read(h, id, today) {
