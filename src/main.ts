@@ -183,7 +183,7 @@ function next() {
   show(o, seen);
   now = o;
   result(o, list.length, round);
-  live.textContent = `${o.dish.n}，${o.dish.p ? `${o.dish.p} 元` : '沒有標價'}，${o.shop.n}`;
+  live.textContent = `${o.dish.n}，${o.dish.p ? `${o.dish.p} 元` : o.dish.g ? `估計 ${o.dish.g[0]} 到 ${o.dish.g[1]} 元` : '沒有標價'}，${o.shop.n}`;
 }
 
 function waiting() {
@@ -238,7 +238,7 @@ const saidBy = (o: Offer) => {
 const PRICE_FROM: Record<Offer['from'], (o: Offer) => string> = {
   shop: o => `店家線上點餐價，${day(o.on)} 讀到`,
   chain: o => `官網公告價，${day(o.on)} 讀到。各分店可能不同`,
-  map: o => (o.dish.p ? saidBy(o) : `${saidBy(o)}，${day(o.on)} 讀到。菜單和價格請到店裡確認`),
+  map: o => (o.dish.p ? saidBy(o) : o.dish.g ? `看附近同類餐點估的，不是店家的價格。${o.shop.r && !o.shop.e ? `去過的人每人約花 ${spend(o.shop.r)}。` : ''}${saidBy(o)}` : o.shop.e ? `看附近同類的店估的，不是這家的消費。${saidBy(o)}` : `${saidBy(o)}，${day(o.on)} 讀到。菜單和價格請到店裡確認`),
   listing: o => `${o.chain!.via.replace('（第三方）', '')}整理的官方價，${day(o.on)} 查證。各分店可能不同`
 };
 
@@ -290,7 +290,7 @@ function result(o: Offer, count: number, round: boolean) {
     h(`h1.dish.${size}`, { tabIndex: -1 }, ...byWord(o.dish.n)),
     o.dish.p
       ? h('p.price', null, h('span', null, 'NT$'), h('b', null, o.dish.p.toLocaleString('en-US')), o.dish.f && h('span', null, '起'))
-      : h('p.price.about', null, o.shop.r ? [h('span', null, '每人約'), h('b', null, spend(o.shop.r))] : h('span', null, '沒有標價')),
+      : h('p.price.about', null, o.dish.g ? [h('span', null, '估計'), h('b', null, spend(o.dish.g))] : o.shop.r ? [h('span', null, o.shop.e ? '估計每人' : '每人約'), h('b', null, spend(o.shop.r))] : h('span', null, '沒有標價')),
     h('p.source', { className: o.old ? 'source old' : 'source' }, o.old && o.dish.p ? (o.from === 'map' ? '這個價格有點久了。' : `這是 ${day(o.on)} 的價格，現在可能不同。`) : '', PRICE_FROM[o.from](o)),
     c && h('section.pair', { 'aria-label': '店裡和外送平台的價格' },
       h('div', null, h('span', null, '店家點餐'), h('b', null, `$${c.store}`)),

@@ -91,8 +91,8 @@ export function gather(shops: Shop[], chains: Map<string, ChainMenu>, sites: Map
 export function fits(o: Offer, w: Want): boolean {
   return (
     o.away <= w.radius &&
-    // No price of its own: what people spend there must fit, all of it.
-    (w.budget === null || (!o.old && (o.dish.p || (o.shop.r?.[1] ?? Infinity)) <= w.budget)) &&
+    // No price of its own: the top of the guess must fit, or else all that people spend there.
+    (w.budget === null || (!o.old && (o.dish.p || (o.dish.g?.[1] ?? (o.shop.e ? Infinity : o.shop.r?.[1]) ?? Infinity)) <= w.budget)) &&
     (!w.priced || o.dish.p > 0) &&
     // Closing in minutes is closed: nobody gets there in time.
     (w.closed || (o.open.state !== 'closed' && !(o.open.state === 'open' && o.open.left < 20))) &&
@@ -116,7 +116,7 @@ export function loosen(pool: Pool, w: Want, radii: number[], budgets: number[]):
     const more = budgets.find(b => b > w.budget! && count({ budget: b }));
     add({ budget: more ?? null }, more ? `預算到 $${more}` : '不限預算');
   }
-  if (w.priced) add({ priced: false }, '也看沒有標價的');
+  if (w.priced) add({ priced: false }, '也看估計價格的');
   if (!w.closed) add({ closed: true }, '也看現在休息的店');
   if (w.mode !== 'any') add({ mode: 'any' }, '內用、外帶都可以');
   if (w.avoid.length) add({ avoid: [] }, '先不管不想吃的');

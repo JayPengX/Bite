@@ -4,6 +4,7 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
 import { httpFor } from '../scrape/http.ts';
+import { inTaiwan } from '../src/core/geo.ts';
 import { ask, gmaps, sameName, servesMeals } from '../scrape/sources/gmaps.ts';
 
 const count = Number(process.argv[2] || 300);
@@ -32,7 +33,7 @@ await Promise.all(Array.from({ length: 8 }, async () => {
     const at: [number, number] = [a + (random() - 0.5) * 0.008, b + (random() - 0.5) * 0.008];
     for (const o of (await ask(h, WORDS[Math.floor(random() * WORDS.length)], at, 2500)) ?? []) {
       const kinds = (o[13] ?? []).filter((x: unknown) => typeof x === 'string'), lat = o[9]?.[2], lng = o[9]?.[3];
-      if (!servesMeals(kinds) || !(lat > 21.8 && lat < 26.5) || seen.has(o[10])) continue;
+      if (!servesMeals(kinds) || !inTaiwan([lat, lng]) || seen.has(o[10])) continue;
       const own = [-1, 0, 1].some(i => [-1, 0, 1].some(j => (shops.get(cell(lat + i / 400, lng + j / 400)) ?? []).some(s => sameName(s[0], o[11]))));
       const dish = known.get(BigInt(o[10].split(':')[1]).toString(36));
       seen.set(o[10], { in: county(lat, lng), name: o[11], reviews: o[4]?.[8] ?? 0, how: own ? 'menu' : dish ? 'dish' : dish === false ? 'name' : null });

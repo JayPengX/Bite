@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { compare } from '../src/core/compare.ts';
 import { fits, gather, loosen, START, type Want } from '../src/core/filter.ts';
-import { metres, tilesAround } from '../src/core/geo.ts';
+import { inTaiwan, metres, tilesAround } from '../src/core/geo.ts';
 import { openAt, servedAt, taiwan } from '../src/core/hours.ts';
 import { fresh, pick, show } from '../src/core/pick.ts';
 import { search } from '../src/core/search.ts';
@@ -143,4 +143,10 @@ test('a dish keeps its own serving times inside the shop’s', () => {
   assert.ok(o.state === 'open' && o.until === '14:00' && o.dish);
   assert.deepEqual(servedAt(shop, undefined, noon), shop);
   assert.deepEqual(servedAt({ state: 'closed', next: '11:00' }, [{ days, start: '17:00', end: '20:00' }], noon), { state: 'closed', next: '11:00' });
+});
+
+test('金門 and 馬祖 are in Taiwan; the coast across the water is not', () => {
+  for (const at of [[25.0478, 121.517], [22.0, 120.75], [22.05, 121.55], [23.57, 119.58], [24.4328, 118.3206], [24.4294, 118.2446], [26.1531, 119.9386], [25.972, 119.9327], [26.3668, 120.4904]]) assert.ok(inTaiwan(at as [number, number]), String(at));
+  // 廈門, 大嶝, 泉州, 福州, 平潭, 黃岐
+  for (const at of [[24.48, 118.09], [24.56, 118.32], [24.88, 118.6], [26.07, 119.3], [25.5, 119.79], [26.33, 119.88]]) assert.ok(!inTaiwan(at as [number, number]), String(at));
 });

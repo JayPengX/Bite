@@ -7,7 +7,8 @@ Don't like it? 換一道.
 - **Real dishes.** From restaurants' own ordering pages, chains' own sites, and,
   for places with no menu online, what Google Maps shows: photographed menus and
   the dishes and prices its reviews name. Each says where it came from and when.
-  A dish whose price nobody has given says so.
+  Where nobody has given a price, Bite shows an estimate from the same dish near by,
+  always marked 估計.
 - **Your spot stays on your phone.** There is no server. The phone downloads
   the menu files for the 5 km squares around you and does the rest itself.
 - **No account**, no ads, nothing to set up. It installs as an app and keeps
@@ -48,7 +49,8 @@ how much of it Bite has (it needs the crawl's `.cache/`).
 | `scrape/dish.ts` | what a menu line is: a meal, a side, a drink, goods |
 | `scrape/photos.py`, `board.ts` | the words on photographed menus, and which price goes with which dish |
 | `scrape/said.ts` | places without a menu → `data/places.ndjson.gz` |
-| `scrape/build.ts` | menus → `data/menus.ndjson.gz`, over the last good copy |
+| `scrape/build.ts` | menus → `data/menus.ndjson.gz`, over the last good copy; snack prices → `data/snacks.ndjson.gz` |
+| `scrape/guess.ts` | a price range where none is known; run alone, it tests itself on real prices |
 | `scrape/tiles.ts` | the files the app downloads → `public/data/` (not in git) |
 | `src/core/` | filtering, picking, comparing, hours, search; no screen, no network |
 | `src/main.ts`, `src/ui/` | the screens |

@@ -53,9 +53,9 @@ export function unpack(t: Tile): Shop[] {
     for (let i = 0; i < ds.length; i += 4) {
       const [name, s, tags] = t.d![ds[i]];
       const p = ds[i + 2], when = ds[i + 3];
-      menu.push({ n: name, p: Math.abs(p), s, t: tags, v: ds[i + 1], ...(p < 0 ? { f: 1 as const } : {}), ...(when >= 0 ? { on: t.on![when] } : {}) });
+      menu.push({ n: name, p: Math.abs(p), s, t: tags, v: ds[i + 1], ...(p < 0 ? { f: 1 as const } : {}), ...(when >= 0 ? { on: t.on![when] } : when < -1 ? { g: t.g![-2 - when] } : {}) });
     }
-    return { id: `gmaps:${c}`, n, at: [lat, lng], on: t.on![on], src: 'gmaps', u: `/maps?cid=${cid(c)}`, ...(h >= 0 ? { h: t.h![h] } : {}), ...(r ? { r } : {}), menu };
+    return { id: `gmaps:${c}`, n, at: [lat, lng], on: t.on![on], src: 'gmaps', u: `/maps?cid=${cid(c)}`, ...(h >= 0 ? { h: t.h![h] } : {}), ...(r ? { r: [r[0], r[1]] as [number, number], ...(r[2] ? { e: 1 as const } : {}) } : {}), menu };
   });
   opened.set(t, all);
   return all;

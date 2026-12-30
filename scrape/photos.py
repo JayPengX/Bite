@@ -11,7 +11,7 @@ for k in ('OMP_NUM_THREADS', 'OPENBLAS_NUM_THREADS', 'MKL_NUM_THREADS'):
     os.environ[k] = '1'
 AGENT = 'BiteMenuBot/0.1'
 OUT = '.cache/photos.jsonl'
-PER_SHOP = 1
+PER_SHOP = 3
 _engine = None
 
 def engine():
@@ -49,16 +49,18 @@ def known():
     return {int(p['c'], 36): max(d['on'] for d in p['d'] if d['v'] == -3)
             for p in map(json.loads, gzip.open('data/places.ndjson.gz', 'rt', encoding='utf8')) if any(d['v'] == -3 for d in p['d'])}
 
-def jobs(done, had={}):
+def jobs(done, had={}, urls=(), again=()):
     found = {}
     if os.path.exists('.cache/gmaps.jsonl'):
         for l in open('.cache/gmaps.jsonl', encoding='utf8'):
             if not l.endswith('\n'): break
             s = json.loads(l).get('seen')
-            if s and s.get('menus') and s['fid'] not in done and max(m[1] for m in s['menus']) > had.get(int(s['fid'].split(':')[1], 16), ''):
-                # The newest photos of the menu, the first ones shown.
-                found[s['fid']] = (s['reviews'], sorted(s['menus'], key=lambda m: m[1], reverse=True)[:PER_SHOP])
-    return [(f, u, on) for f, (_, ms) in sorted(found.items(), key=lambda x: -x[1][0]) for u, on in ms]
+            if s and s.get('menus') and (s['fid'] not in done or s['fid'] in again) and max(m[1] for m in s['menus']) > had.get(int(s['fid'].split(':')[1], 16), ''):
+                # The newest photo of the menu; the next one only where that gave no price.
+                left = [m for m in sorted(s['menus'], key=lambda m: m[1], reverse=True)[:PER_SHOP] if m[0] not in urls]
+                if left: found[s['fid']] = (s['fid'] in again, s['reviews'], left[:1])
+    # Places never tried before second tries, best known first.
+    return [(f, u, on) for f, (_, _, ms) in sorted(found.items(), key=lambda x: (x[1][0], -x[1][1])) for u, on in ms]
 
 if __name__ == '__main__':
     until = time.time() + 60 * float(sys.argv[sys.argv.index('--minutes') + 1] if '--minutes' in sys.argv else 110)
@@ -66,8 +68,10 @@ if __name__ == '__main__':
     had = known()
     with get_context('spawn').Pool(os.cpu_count() or 2) as pool, open(OUT, 'a', encoding='utf8') as out:
         while time.time() < until:
-            done = {json.loads(l)['fid'] for l in open(OUT, encoding='utf8') if l.endswith('\n')}
-            todo = jobs(done, had)[:400]
+            rows = [json.loads(l) for l in open(OUT, encoding='utf8') if l.endswith('\n')]
+            done, urls = {r['fid'] for r in rows}, {r['url'] for r in rows}
+            again = set(json.load(open('.cache/again.json'))) if os.path.exists('.cache/again.json') else set()
+            todo = jobs(done, had, urls, again)[:400]
             if not todo:
                 # The map may still be being read: look again shortly.
                 if '--follow' not in sys.argv: break

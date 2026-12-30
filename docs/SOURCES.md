@@ -12,8 +12,8 @@ app downloads.
 <!-- measure -->
 | Landmark | With a full menu | Their meals | Of them chains | Others with a dish known |
 | --- | --- | --- | --- | --- |
-| 臺北站（臺北市中正區） | 223 | 3,133 | 16 | 3,361 |
-| 公館站（臺北市中正區） | 99 | 1,604 | 8 | 1,147 |
+| 臺北站（臺北市中正區） | 223 | 3,133 | 16 | 3,363 |
+| 公館站（臺北市中正區） | 99 | 1,604 | 8 | 1,148 |
 | 板橋站（新北市板橋區） | 184 | 3,275 | 18 | 2,822 |
 | 桃園站（桃園市桃園區） | 74 | 1,372 | 12 | 1,416 |
 | 新竹站（新竹市東區） | 119 | 1,985 | 12 | 1,813 |
@@ -21,21 +21,23 @@ app downloads.
 | 臺中站（臺中市東區） | 70 | 987 | 8 | 1,903 |
 | 彰化站（彰化縣彰化市） | 34 | 589 | 10 | 1,466 |
 | 嘉義站（嘉義市） | 69 | 1,199 | 14 | 1,801 |
-| 臺南站（臺南市東區） | 111 | 1,551 | 14 | 2,027 |
+| 臺南站（臺南市東區） | 111 | 1,551 | 14 | 2,029 |
 | 美麗島站（高雄市新興區） | 139 | 2,025 | 15 | 2,283 |
-| 花蓮站（花蓮縣花蓮市） | 35 | 597 | 4 | 692 |
+| 花蓮站（花蓮縣花蓮市） | 35 | 597 | 4 | 693 |
 
 12 of 12 have enough; 12 without counting chains
 <!-- /measure -->
 
 ## Google Maps: everywhere without a menu online
 
-Ordering pages reach about 1 place to eat in 25. The rest are read from Google
-Maps (`www.google.com`). `scrape/sweep.ts` searches Taiwan block by block with 16
+Ordering pages reach about 1 place to eat in 20. The rest are read from Google
+Maps (`www.google.com`). `scrape/sweep.ts` searches Taiwan block by block with 24
 food words, up to 200 places an answer, and cuts a crowded block in four. Then
 `crawl.ts gmaps` reads each place found, and each on the map below. Google's `robots.txt` asks automated readers
 to stay out of these pages; Bite reads them by its owner's decision, under its
-own name (`BiteMenuBot`), and stops at the first refusal.
+own name (`BiteMenuBot`), and stops at the first refusal. Two routes refused on 30
+December 2026 (403) and are not used: the full list of a place's reviews, and the
+full list of its photos.
 
 What a place serves is taken from, best first:
 
@@ -47,13 +49,32 @@ What a place serves is taken from, best first:
 | its sign (吳媽媽羊肉麵) | the same | that it is on the sign |
 | the kind of kitchen (拉麵店) | the same | that it is only the kind |
 
-A dish without a price never passes a budget unless all of the usual spend does.
 Prices more than 24 months old are not used. Kept: the dish, the price, the month
 and the counts. Never kept: a review's words, who wrote it, a photo, or a phone number.
 Cafés, bars and cake shops are left out unless their guests name a meal. Chains'
 branches and their hours come from here too, so a branch that closed is not offered.
 A place on the map that Google no longer knows (about 1 in 4) has most likely closed
 and is left out.
+
+### Where no price is known
+
+Most places have none anywhere Bite can read. `scrape/guess.ts` then works out a
+range from real prices: the same dish at the 40 nearest shops that have one (or the
+plain dish in its name, or for a place known only by its kind, dishes of that kind),
+moved by what people say they spend there. A range whose top is over three times its
+bottom is dropped. Where that gives nothing, what most people spend at the same kind
+of shop near by is shown instead.
+
+The app writes 估計 before both and says what they are from. They never count as a
+price: 只看有真實價格的菜 leaves them out, and a borrowed spend never passes a budget.
+
+| Of 229,410 places with something to eat | |
+| --- | --- |
+| a real price | 13.2% (from 7% in 屏東縣 to 20% in 臺北市) |
+| an estimate for the dish | 59.1% |
+| what visitors say one person spends | 16.4% |
+| the same, borrowed from shops near by | 8.8% |
+| nothing | 2.5% |
 
 ## Ordering platforms, shop by shop
 
@@ -115,11 +136,16 @@ is within 27 m for half of them, within 119 m for 90%, and over 500 m off for 1%
 
 Done on 30 December 2026.
 
+- **Estimates.** `node scrape/guess.ts` hides real prices and guesses them: the range
+  held 79% of 2,506 hidden prices, with its middle 17% off or less for half of them.
+  From the kind of food alone, 77% of 432. A borrowed spend was the same range for 74%.
+
 - **Coverage.** `node tools/coverage.ts 600`: Google Maps, searched at 600 random
   spots, showed 10,443 places to eat; Bite had 98.6% of them (4.4% with a full
   menu, 92.3% with a dish or a kind of food, 2.0% by name only). Every county was
   at 94% or more. The spots are drawn near places on the open map, so an area with
-  none on it is not tested.
+  none on it is not tested. Since then, about 16,000 places across the water in
+  廈門, 泉州 and 福州 were taken out; 127 of the 10,443 were counted under 金門縣.
 - **Dishes on menus.** `node tools/audit.cjs 100`, twice: 195 of 199 random dishes were on
   their live page at that price. The other four were hidden there: behind a tab,
   inside a choice of meat, or by a shop whose online menu was off that day.

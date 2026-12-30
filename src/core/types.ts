@@ -16,6 +16,9 @@ export interface Dish {
    *  How many reviews name it; 0 on the shop's sign, -1 its kind of kitchen, -2 a
    *  photo's caption. -3 a photographed menu and -4 a review's own words have a price. */
   v?: number;
+  /** No price known: what it most likely costs, from the same dish at shops near by
+   *  (scrape/guess.ts). A guess, always shown as one, never as `p`. */
+  g?: [number, number];
   /** The month its price was seen, when that is not the day the place was read. */
   on?: string;
   /** Served only at some of the shop's hours: which of its `w`. */
@@ -44,6 +47,8 @@ export interface Shop {
   menu?: Dish[];
   /** What visitors say one person spends, from and to. */
   r?: [number, number];
+  /** Nobody said here: `r` is what they say at the same kind of shop near by. */
+  e?: 1;
 }
 export interface ChainMenu {
   id: string;
@@ -60,9 +65,11 @@ export interface Tile {
   d?: [string, Style, number][];
   h?: Hours[][];
   on?: string[];
+  /** Guessed prices, from and to. */
+  g?: [number, number][];
   /** Name, where, Google's number, day read, hours (-1: none), spend or 0, then dish, evidence, price
-   *  (0: none, negative: from that much) and its month in turn. */
-  p?: [string, number, number, string, number, number, [number, number] | 0, ...number[]][];
+   *  (0: none, negative: from that much) and in turn its month, or with no price -2 less its guess. */
+  p?: [string, number, number, string, number, number, [number, number, 1?] | 0, ...number[]][];
 }
 export interface Spot { n: string; a: string; at: [number, number]; k: string }
 

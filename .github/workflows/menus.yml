@@ -81,4 +81,4 @@ jobs:
       - run: node scrape/build.ts && node scrape/tiles.ts
       - run: |
           gh release view menus >/dev/null 2>&1 || gh release create menus --title 'Menus' --notes 'The newest good copy, made by the menus workflow.' --latest=false
-          gh release upload menus data/menus.ndjson.gz data/chains.json data/places.ndjson.gz --clobber
+          gh release upload menus data/menus.ndjson.gz data/chains.json data/places.ndjson.gz data/snacks.ndjson.gz --clobber

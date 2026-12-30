@@ -5,6 +5,7 @@
 import { appendFileSync, existsSync, readFileSync } from 'node:fs';
 import { httpFor } from './http.ts';
 import { ask, gmaps, nearby } from './sources/gmaps.ts';
+import { inTaiwan } from '../src/core/geo.ts';
 
 const flag = (k: string, d: number) => (process.argv.includes(`--${k}`) ? Number(process.argv[process.argv.indexOf(`--${k}`) + 1]) : d);
 const until = Date.now() + flag('minutes', 110) * 60_000, lanes = flag('lanes', 16);
@@ -29,7 +30,9 @@ if (existsSync(FILE)) for (const l of readFileSync(FILE, 'utf8').split('\n').fil
 const map: [string, number, number][] = JSON.parse(readFileSync('.cache/food.json', 'utf8'));
 const blocks = new Set<string>();
 for (const [, a, b] of map) for (const i of [-1, 0, 1]) for (const j of [-1, 0, 1]) blocks.add(`${Math.floor(a / SIDE) + i},${Math.floor(b / SIDE) + j}`);
-const fed = new Set(map.map(([, a, b]) => `${Math.floor(a / SIDE)},${Math.floor(b / SIDE)}`));
+// Not the coast across from 金門 and 馬祖.
+for (const k of blocks) { const [i, j] = k.split(',').map(Number); if (![0, 0.5, 1].some(x => [0, 0.5, 1].some(y => inTaiwan([(i + x) * SIDE, (j + y) * SIDE])))) blocks.delete(k); }
+const fed = new Set(map.map(([, a, b]) => `${Math.floor(a / SIDE)},${Math.floor(b / SIDE)}`).filter(k => blocks.has(k)));
 const todo: Block[] = [...WORDS, ...MORE].flatMap(q => [...(MORE.includes(q) ? fed : blocks)].map(k => { const [i, j] = k.split(',').map(Number); return { q, a: (i + 0.5) * SIDE, b: (j + 0.5) * SIDE, side: SIDE }; }));
 
 const h = httpFor({ hosts: gmaps.hosts, gapMs: 50, lanes });

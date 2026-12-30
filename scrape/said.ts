@@ -14,6 +14,7 @@ import { STYLE_OF } from './known.ts';
 import { allDay, shutDown, type Shop as Read } from './shop.ts';
 import { servesMeals } from './sources/gmaps.ts';
 import { OFF } from './sources/index.ts';
+import { inTaiwan } from '../src/core/geo.ts';
 import type { Hours } from '../src/core/types.ts';
 
 /** `v`: how many reviews name it; 0 on the sign, -1 the kind of kitchen, -2 a
@@ -26,7 +27,7 @@ const VAGUE = /^(?:豆漿|早餐|素食|蔬食|麵食|海鮮|香腸|細麵|粗�
 
 /** The dish alone: no bowl size, no 'one bowl of', one spelling. */
 export const plainly = (n: string) => n
-  .replace(/^(?:推薦?|new|hot|[★☆●◎※])\s*(?=\p{Script=Han}{3})/iu, '')
+  .replace(/^(?:號餐|推薦?|new|hot|[★☆●◎※])\s*(?=\p{Script=Han}{3})/iu, '')
   .replace(/^(?:一?[碗份盤個]|一[客盒]|[大小中]碗的?|外帶|內用|現[點煮炒做烤]|手工製作|經典傳統|傳統經典)(?=\p{Script=Han}{3})/u, '')
   .replace(/\s*[(（][大中小碗]?[)）]$|(?<=\p{Script=Han}{3})(?:[大中小]碗|[一1]?[碗份]|\s*附湯|一律|套餐|[大小]的)$|\s[大中小]$/u, '')
   .replace(/^裝(?=\p{Script=Han}{3})|(?<=\p{Script=Han}{4})盤$/u, '').replace(/魯肉(?=飯|便當)/, '滷肉').replace(/肉臊/, '肉燥').trim();
@@ -138,7 +139,7 @@ export function perPerson(spent: Record<string, number>): [number, number] | und
 
 export function placeFrom(r: Read, menu: Named[] = []): Place | null {
   const s = r.seen, name = tidy(r.name ?? '').replace(/\s*[(（【\[|｜][^)）】\]]*(?:店休|公休|休息|訂位|預約|請|外送|加賴|line)[^)）】\]]*[)）】\]]?/gi, '').slice(0, 30).trim();
-  if (r.gone || !s || !r.spot || !/\p{L}/u.test(name) || shutDown(r.name ?? '') || /暫停營業|已搬遷|已結束|露營/.test(r.name ?? '')) return null;
+  if (r.gone || !s || !r.spot || !inTaiwan(r.spot) || !/\p{L}/u.test(name) || shutDown(r.name ?? '') || /暫停營業|已搬遷|已結束|露營/.test(r.name ?? '')) return null;
   const d = mealsOf(name, s, menu, r.at);
   // A bar or a cake shop counts only when its guests name a meal.
   if (!servesMeals(s.kinds) && !(/咖啡|酒吧|酒館|甜品|餅店|茶|冰/.test(s.kinds.join()) && d.some(x => x.v >= 3 || x.p))) return null;
@@ -169,6 +170,8 @@ function main() {
       const now = board(r.words).map(b => ({ ...b, v: -3, on: r.on }));
       menus.set(r.fid, [...was, ...now].sort((a, b) => (a.on! < b.on! ? 1 : -1)));
     }
+  // Photos that said nothing: scrape/photos.py goes on to that place's next one.
+  if (tried.size) writeFileSync('.cache/again.json', JSON.stringify([...tried].filter(f => !menus.get(f)?.length)));
   let read = 0;
   for (const l of lines) {
     const r = JSON.parse(l) as Read;

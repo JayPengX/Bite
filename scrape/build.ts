@@ -8,6 +8,7 @@ import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import { gunzipSync, gzipSync } from 'node:zlib';
 import { channelOf, readDish, tidy, type Channel } from './dish.ts';
+import { STYLE_OF } from './known.ts';
 import { allDay, shutDown, type Shop as Read } from './shop.ts';
 import { OFF, SOURCES } from './sources/index.ts';
 import { tagsOf } from '../src/core/tags.ts';
@@ -153,12 +154,28 @@ const lines = (f: string) => (existsSync(f) ? readFileSync(f, 'utf8').split('\n'
 export const readMenus = (f = 'data/menus.ndjson.gz'): Kept[] =>
   existsSync(f) ? gunzipSync(readFileSync(f)).toString('utf8').split('\n').filter(Boolean).map(l => JSON.parse(l)) : [];
 
+/** What stalls sell (雞排, 蔥油餅) is a side on a menu, so not offered from it; its price still says what one costs. */
+export type Snack = [name: string, shop: string, lat: number, lng: number, price: number];
+export const readSnacks = (f = 'data/snacks.ndjson.gz'): Snack[] =>
+  existsSync(f) ? gunzipSync(readFileSync(f)).toString('utf8').split('\n').filter(Boolean).map(l => JSON.parse(l)) : [];
+const STALL = [...STYLE_OF].filter(([, s]) => s !== 'light').map(([n]) => n).sort((a, b) => b.length - a.length);
+export function snacksOf(r: Read, id: string, at: [number, number]): Snack[] {
+  const out = new Map<string, Snack>();
+  for (const { name: area, items } of r.menu ?? [])
+    for (const i of items) {
+      if (!(i.price >= 15 && i.price <= 1500) || i.price !== Math.round(i.price) || channelOf(i.name, area) === 'delivery') continue;
+      const d = readDish(i.name, area, i.price, i.type), n = d.name.replace(/[(（].*?[)）]|\s/g, '');
+      if (d.kind === 'side' && n.length <= 8 && /^\p{Script=Han}+$/u.test(n) && !/[加片顆粒串支]|^[半小單]/.test(n) && STALL.some(k => n.endsWith(k)) && !out.has(n)) out.set(n, [n, id, at[0], at[1], i.price]);
+    }
+  return [...out.values()].slice(0, 12);
+}
+
 function main() {
   const geo = JSON.parse(readFileSync('.cache/geo.json', 'utf8'));
   // Google Maps has no menus: scrape/said.ts reads that one.
   const on = new Set(SOURCES.map(s => s.id).filter(id => id !== 'gmaps'));
   const last = readMenus().filter(s => on.has(s.src) && !OFF.has(s.id));
-  const read = new Map<string, Shop | null>();
+  const read = new Map<string, Shop | null>(), snacks: Snack[] = [];
   for (const src of on) {
     const got = lines(`.cache/${src}.jsonl`) as Read[];
     let n = 0;
@@ -166,6 +183,8 @@ function main() {
     for (const r of got) {
       const s = OFF.has(`${src}:${r.id}`) ? null : shopFrom(src, r, geo[`${src}:${r.id}`]);
       if (s) n++;
+      const g = geo[`${src}:${r.id}`], at = s?.at ?? r.spot ?? (g && ([g[0], g[1]] as [number, number]));
+      if (at && !r.gone && !OFF.has(`${src}:${r.id}`)) snacks.push(...snacksOf(r, `${src}:${r.id}`, at));
       mine.set(`${src}:${r.id}`, s);
     }
     const before = last.filter(s => s.src === src).length;
@@ -179,6 +198,8 @@ function main() {
   const { shops, count } = merge(read, last, today);
   shops.sort((a, b) => (a.id < b.id ? -1 : 1));
   writeFileSync('data/menus.ndjson.gz', gzipSync(shops.map(s => JSON.stringify(s)).join('\n') + '\n', { level: 9 }));
+  if (snacks.length > readSnacks().length * 0.6) writeFileSync('data/snacks.ndjson.gz', gzipSync(snacks.map(s => JSON.stringify(s)).join('\n') + '\n', { level: 9 }));
+  console.log(snacks.length, 'prices of snacks');
   console.log(count, shops.length, 'restaurants,', shops.reduce((n, s) => n + s.menu!.length, 0), 'dishes,', shops.reduce((n, s) => n + s.menu!.filter(d => d.d).length, 0), 'with a delivery price');
   if (last.length > 100 && shops.length < last.length * 0.6) throw new Error('far fewer restaurants than last round');
 }

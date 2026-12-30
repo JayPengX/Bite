@@ -47,7 +47,7 @@ export function filterSheet(want: Want, count: (w: Want) => number | null, done:
         w.avoid = (e.target as HTMLInputElement).checked ? [...w.avoid, id] : w.avoid.filter(a => a !== id);
         paint();
       } }), h('span', null, label)))), h('p.small', null, '只看菜名判斷，不代表沒有過敏原。有過敏請直接問店家。')),
-    h('label.switch', null, h('input', { type: 'checkbox', checked: w.priced, onchange: (e: Event) => { w.priced = (e.target as HTMLInputElement).checked; paint(); } }), h('span', null, '只看有標價的菜')),
+    h('label.switch', null, h('input', { type: 'checkbox', checked: w.priced, onchange: (e: Event) => { w.priced = (e.target as HTMLInputElement).checked; paint(); } }), h('span', null, '只看有真實價格的菜')),
     h('label.switch', null, h('input', { type: 'checkbox', checked: w.closed, onchange: (e: Event) => { w.closed = (e.target as HTMLInputElement).checked; paint(); } }), h('span', null, '也看現在休息的店')),
     h('div.foot', null, go)
   );
@@ -72,7 +72,7 @@ export async function aboutSheet() {
     facts,
     h('h3', null, '價格從哪裡來'),
     h('p', null, '有線上點餐的店，Bite 讀店家自己的點餐頁，記下菜名、價格、店名、地址、營業時間和日期。每一道都標出來源和讀到的日期。'),
-    h('p', null, '沒有線上菜單的店，看 Google 地圖：評論常提到的菜、招牌上的菜，或店家的類型。這些菜沒有標價，只寫評論回報的每人消費，也可能已經換了菜單。評論內容和留言的人都不會存。'),
+    h('p', null, '沒有線上菜單的店，看 Google 地圖：評論常提到的菜、招牌上的菜，或店家的類型。少數有顧客拍到或寫到的價格，會註明年月。其他寫「估計」的，是用附近同類餐點的真實價格算的範圍，拿已知的價格測試，大約每四次有三次落在範圍內。設了預算時，也會用估計的上限來挑。評論內容和留言的人都不會存。'),
     h('p', null, '連鎖店用官網公告的全國價格；官網沒有列價的，用第三方整理的官方價，並標明查證日。超過 90 天的價格會提醒你，也不會用來符合預算。'),
     h('p', null, '「外送平台」的價格是店家自己在點餐頁列的，不含外送費和服務費。沒有列的就不顯示。'),
     list,

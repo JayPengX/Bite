@@ -41,7 +41,7 @@ export function pick(offers: Offer[], seen: Seen, clock: Clock, radius: number, 
   const by = new Map<string, Offer[]>();
   for (const o of list) by.set(o.shop.id, [...(by.get(o.shop.id) ?? []), o]);
   const dish = (o: Offer) =>
-    (o.dish.p ? comfort(o.dish.p) : o.shop.r ? comfort((o.shop.r[0] + o.shop.r[1]) / 2) : 0.8) *
+    (o.dish.p ? comfort(o.dish.p) : o.dish.g ? comfort((o.dish.g[0] + o.dish.g[1]) / 2) : o.shop.r ? comfort((o.shop.r[0] + o.shop.r[1]) / 2) : 0.8) *
     // What more people talk about is the likelier order there.
     (o.dish.v && !o.dish.p ? Math.sqrt(Math.max(1, Math.min(o.dish.v, 25))) / 3 : 1) *
     timely(o.dish.s, clock) *

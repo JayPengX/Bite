@@ -3,6 +3,7 @@
 // captions name, the prices they quote and where the menu was photographed.
 // Never kept: a review's own words, who wrote it, or a phone number.
 import { existsSync, readFileSync } from 'node:fs';
+import { inTaiwan } from '../../src/core/geo.ts';
 import { parsed, spotOf, type Hours, type Http, type Shop, type Source } from '../shop.ts';
 
 const SITE = 'https://www.google.com';
@@ -154,7 +155,7 @@ export const gmaps: Source = {
     // One place once: by Google's own entry where it has shown one.
     // A name only stands in for its kind on the map; what Google showed, it called a place to eat.
     return [...all.filter(f => !NOT_A_MEAL.test(f[0]) && (read.has(`${f[1]},${f[2]},${f[0]}`) || !shown(f))), ...[...found].filter(([fid]) => !seen.has(fid)).map(([, f]) => f)]
-      .filter(f => !/^(?:星巴克|starbucks|50嵐|五十嵐|7-?eleven|全家便利|全聯)/i.test(f[0])).map(([n, a, b]) => `${a},${b},${n}`);
+      .filter(f => inTaiwan([f[1], f[2]]) && !/^(?:星巴克|starbucks|50嵐|五十嵐|7-?eleven|全家便利|全聯)/i.test(f[0])).map(([n, a, b]) => `${a},${b},${n}`);
   },
   async read(h, id, today) {
     const [lat, lng, ...rest] = id.split(',');
