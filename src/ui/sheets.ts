@@ -64,15 +64,15 @@ export function togetherSheet(kinds: [Group, number][], left: (no: Set<Group>) =
 
 const day = (s: string) => `${+s.slice(5, 7)}/${+s.slice(8, 10)}`;
 export function bookSheet(b: Book, change: () => void) {
-  const row = (g: Group | null, name: string, note: string, undo: string, act: () => void): HTMLElement => {
-    const li = h('li', null, g && dish(g), h('div', null, h('b', null, name), h('span', null, note)), h('button.soft', { type: 'button', 'aria-label': `${undo} ${name}`, onclick: () => { act(); change(); li.remove(); } }, undo));
+  const row = (name: string, note: string, undo: string, act: () => void): HTMLElement => {
+    const li = h('li', null, h('div', null, h('b', null, name), h('span', null, note)), h('button.soft', { type: 'button', 'aria-label': `${undo} ${name}`, onclick: () => { act(); change(); li.remove(); } }, undo));
     return li;
   };
   const off = Object.entries(b.off);
   const d = sheet('我的紀錄',
     h('p.small', null, '只存在這支手機。吃過的店兩週內不會再出現，沒開的店一個月內不會。'),
-    b.ate.length > 0 && [h('h3', null, '吃過的'), h('ul.rows', null, b.ate.map(a => row(a.g, a.n, `${GROUPS[a.g]}・${day(a.on)}`, '刪掉', () => { b.ate = b.ate.filter(x => x !== a); })))],
-    off.length > 0 && [h('h3', null, '不會出現的'), h('ul.rows', null, off.map(([id, o]) => row(null, o.n, o.why === 'never' ? '不再推薦' : `${day(o.on)} 沒開`, '恢復', () => { delete b.off[id]; })))],
+    b.ate.length > 0 && [h('h3', null, '吃過的'), h('ul.rows', null, b.ate.map(a => row(a.n, `${GROUPS[a.g]}・${day(a.on)}`, '刪掉', () => { b.ate = b.ate.filter(x => x !== a); })))],
+    off.length > 0 && [h('h3', null, '不會出現的'), h('ul.rows', null, off.map(([id, o]) => row(o.n, o.why === 'never' ? '不再推薦' : `${day(o.on)} 沒開`, '恢復', () => { delete b.off[id]; })))],
     h('button.quiet', { type: 'button', onclick: () => { b.ate = []; b.off = {}; b.not = {}; b.taste = {}; delete b.going; change(); d.close(); } }, '全部清掉，連口味一起'));
 }
 
@@ -82,8 +82,8 @@ export async function aboutSheet() {
   sheet('關於 Bite',
     facts,
     h('h3', null, '店家資料從哪裡來'),
-    h('p', null, '店名、營業時間、評論常提到的菜和每人花費，都來自 Google 地圖，每週更新。沒有營業時間、評論太少或已歇業的店不會出現。評論內容和留言的人都不會存。'),
-    h('p', null, 'Bite 沒有完整的菜單。「飯、麵、早餐」是看店名和評論判斷的，十家裡大約九家是對的。出發前可以按「看菜單」，在 Google 地圖確認。'),
+    h('p', null, '店名、營業時間、評論常提到的菜、評分和每人花費，都來自 Google 地圖，每週更新。沒有營業時間、評論太少或已歇業的店不會出現。評論內容和留言的人都不會存。'),
+    h('p', null, 'Bite 沒有完整的菜單。「飯、麵、早餐」是看店名和評論判斷的，十家裡大約九家是對的。出發前可以按「看照片和菜單」，在 Google 地圖確認。'),
     h('h3', null, '你的位置'),
     h('p', null, '確切位置只留在手機裡，不會存起來，也不會傳出去。Bite 只會下載你附近約 5 公里見方的店家資料。打開地圖後，就由那個網站處理。'),
     h('h3', null, '你是店家？'),

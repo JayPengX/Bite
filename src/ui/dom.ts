@@ -32,6 +32,8 @@ const PATHS: Record<string, string> = {
   tune: 'M4 7h9M17 7h3M4 17h3M11 17h9M15 5v4M9 15v4',
   close: 'M6 6l12 12M18 6 6 18',
   back: 'M15 5l-7 7 7 7',
+  down: 'M6 9.5l6 6 6-6',
+  star: 'M12 3.5l2.6 5.4 5.9.8-4.3 4.1 1.05 5.850L12 16.8l-5.25 2.85L7.8 13.8 3.5 9.7l5.9-.8z',
   people: 'M9 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM2.5 20c0-3.6 2.9-6 6.5-6s6.5 2.4 6.5 6M16 4.5a3.5 3.5 0 0 1 0 6M18 14.4c2.1.8 3.5 2.8 3.5 5.6'
 };
 export function icon(name: keyof typeof PATHS): SVGElement {

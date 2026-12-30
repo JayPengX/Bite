@@ -100,7 +100,7 @@ export function placeFrom(e: Entry, on: string, was?: Place): Place | null {
   // A list of places leaves out what the reviews say: then what they said before still stands.
   if (!/\p{L}/u.test(n) || !(was && !e.said.length) && !servesMeals(e.name, e.kinds, e.said)) return null;
   const r = perPerson(e.spent) ?? was?.r, keep = was && !e.said.length;
-  return { id: e.id, n, at: e.at, on, h: e.hours, ...(r ? { r } : {}), t: keep ? was.t : typesOf(e.name, e.kinds, e.said), g: keep ? was.g : groupOf(n, e.kinds, e.said), k: keep ? was.k : foodsOf(e.said) };
+  return { id: e.id, n, at: e.at, on, h: e.hours, ...(r ? { r } : {}), ...(e.stars ? { v: [e.stars, e.reviews] as [number, number] } : was?.v ? { v: was.v } : {}), t: keep ? was.t : typesOf(e.name, e.kinds, e.said), g: keep ? was.g : groupOf(n, e.kinds, e.said), k: keep ? was.k : foodsOf(e.said) };
 }
 
 export const FILE = 'data/places.ndjson.gz';

@@ -15,6 +15,8 @@ export interface Entry {
   hours: Hours[];
   kinds: string[];
   reviews: number;
+  /** Its stars, 1 to 5. */
+  stars?: number;
   /** Words its reviews keep using, and in how many. Only an answer about one place has them. */
   said: [string, number][];
   /** 每人消費 as reviewers ticked it: how many said each range. */
@@ -63,12 +65,14 @@ function spentOf(o: any): Record<string, number> {
 const CLOSED = /歇業|停業|暫停營業|暫時關閉/;
 
 export function entryOf(o: any): Entry | null {
+  const stars = get(o, 4, 7);
   const lat = Number(get(o, 9, 2)), lng = Number(get(o, 9, 3));
   if (!lat || !lng) return null;
   return {
     id: BigInt(o[10].split(':')[1]).toString(36), name: o[11], at: [+lat.toFixed(5), +lng.toFixed(5)],
     closed: CLOSED.test(JSON.stringify([get(o, 88), get(o, 203), get(o, 34)]) ?? ''),
     hours: hoursOf(get(o, 203, 0)), kinds: (get(o, 13) ?? []).filter((x: unknown) => typeof x === 'string'), reviews: get(o, 4, 8) ?? 0,
+    ...(typeof stars === 'number' && stars >= 1 && stars <= 5 ? { stars: +stars.toFixed(1) } : {}),
     said: (get(o, 153, 0) ?? []).flatMap((t: any) => (typeof t?.[1] === 'string' ? [[t[1], get(t, 3, 4) ?? 0] as [string, number]] : [])), spent: spentOf(o)
   };
 }

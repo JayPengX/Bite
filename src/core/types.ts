@@ -17,6 +17,8 @@ export interface Shop {
   h: Hours[];
   /** What visitors say one person spends, from and to. */
   r?: [number, number];
+  /** Its stars on Google, and from how many reviews. */
+  v?: [number, number];
   /** RICE, NOODLE, BREAKFAST. */
   t: number;
   g: Group;
@@ -30,9 +32,11 @@ export interface Tile {
   k: string[];
   /** Name, where, number, hours, spend (-1: nobody said), types, group, then its foods. */
   p: [string, number, number, string, number, number, number, Group, ...number[]][];
+  /** Stars and reviews, in the same order as the shops; 0: not known. */
+  v?: ([number, number] | 0)[];
 }
 export function unpack(t: Tile): Shop[] {
-  return t.p.map(([n, lat, lng, id, h, r, types, g, ...k]) => ({ id, n, at: [lat, lng], h: t.h[h], ...(r >= 0 ? { r: t.r[r] } : {}), t: types, g, k: k.map(i => t.k[i]) }));
+  return t.p.map(([n, lat, lng, id, h, r, types, g, ...k], i) => ({ id, n, at: [lat, lng], h: t.h[h], ...(r >= 0 ? { r: t.r[r] } : {}), ...(t.v?.[i] ? { v: t.v[i] as [number, number] } : {}), t: types, g, k: k.map(i => t.k[i]) }));
 }
 export interface Spot { n: string; a: string; at: [number, number]; k: string }
 

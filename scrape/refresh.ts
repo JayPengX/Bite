@@ -62,7 +62,7 @@ async function main() {
     }
   }));
   if (h.stopped) console.log(`Google stopped answering: ${h.stopped}`);
-  console.log(`${i} of ${all.length} gone through, ${round.shops.size} shops now`, round.n);
+  console.log(`${i} of ${all.length} gone through, ${round.shops.size} shops now, ${[...round.shops.values()].filter(s => s.v).length} with stars`, round.n);
   const wrong = round.wrong(all.length);
   if (wrong) { console.error(`not kept: ${wrong}`); process.exitCode = 1; return; }
   writePlaces(round.shops.values());

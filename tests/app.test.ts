@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { inTaiwan, metres, tilesAround } from '../src/core/geo.ts';
-import { openAt, taiwan } from '../src/core/hours.ts';
+import { dayOf, dayWords, openAt, taiwan } from '../src/core/hours.ts';
 import { brand, calm, fits, fresh, nearest, openShops, pick, show, START, type Offer } from '../src/core/round.ts';
 import { search } from '../src/core/search.ts';
 import { GROUPS, NOODLE, RICE, type Group, type Shop } from '../src/core/types.ts';
@@ -21,6 +21,15 @@ test('open now, by Taiwan’s clock, past midnight too', () => {
   assert.equal(openAt(late, { day: 7, min: 60, date: '' }).state, 'open');
   assert.equal(openAt(late, { day: 7, min: 180, date: '' }).state, 'closed');
   assert.deepEqual(openAt([{ days: [1], start: '11:00', end: '14:00' }], { day: 1, min: 600, date: '' }), { state: 'closed', next: '11:00' });
+});
+
+test('a day’s hours, as a bar and in words', () => {
+  const h = [{ days: [1, 2, 6], start: '11:00', end: '14:00' }, { days: [1, 6], start: '17:00', end: '02:00' }, { days: [4], start: '00:00', end: '23:59' }, { days: [5], start: '18:00', end: '00:00' }];
+  assert.deepEqual(dayOf(h, 1), [[660, 840], [1020, 1440]]);
+  assert.deepEqual(dayOf(h, 2), [[0, 120], [660, 840]], 'last night runs on');
+  assert.deepEqual(dayOf(h, 7), [[0, 120]]);
+  assert.deepEqual([dayOf(h, 3), dayOf(h, 4), dayOf(h, 5)], [[], [[0, 1440]], [[1080, 1440]]]);
+  assert.deepEqual([1, 3, 4, 5].map(d => dayWords(h, d)), ['11:00–14:00、17:00–02:00', '公休', '24 小時', '18:00–00:00']);
 });
 
 test('closed, closing, too far: never offered', () => {

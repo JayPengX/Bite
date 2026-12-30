@@ -36,6 +36,7 @@ const marks = [['臺北站', '臺北'], ['公館站', '臺北'], ['板橋站', '
       await p.click('text=用我的位置');
       await p.waitForSelector('.name');
       got.push(await name(p));
+      must(!(await p.$('.slip .dish')) && (await p.$('.bar i')), `${m.n}: a drawing for a shop, or no hours`);
       const before = p.asked.length;
       for (let k = 0; k < 9; k++) { await p.click('text=換一家'); got.push(await name(p)); }
       must(p.asked.length === before, `${m.n}: a reroll asked for ${p.asked.slice(before)}`);

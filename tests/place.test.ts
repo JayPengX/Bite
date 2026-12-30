@@ -9,9 +9,9 @@ import { BREAKFAST, NOODLE, RICE, unpack } from '../src/core/types.ts';
 const HOURS = [{ days: [1, 2, 3, 4, 5], start: '11:00', end: '20:00' }];
 const shop = (o: Partial<Entry> = {}): Entry => ({ id: 'aaa', name: '示範牛肉麵', at: [25.05, 121.52], closed: false, hours: HOURS, kinds: ['麵店'], reviews: 80, said: [['牛肉麵', 30], ['滷味', 9]], spent: { '1-200': 12, '200-400': 3 }, ...o });
 /** An entry as Google's page nests it. */
-const raw = (o: { id?: string; name?: string; tag?: string; reviews?: number }) => {
+const raw = (o: { id?: string; name?: string; tag?: string; reviews?: number; stars?: unknown }) => {
   const a: any[] = [];
-  a[4] = []; a[4][8] = o.reviews ?? 80;
+  a[4] = []; a[4][8] = o.reviews ?? 80; a[4][7] = o.stars;
   a[9] = [null, null, 25.05, 121.52]; a[10] = `0x1:0x${o.id ?? 'ff'}`; a[11] = o.name ?? '示範牛肉麵'; a[13] = ['麵店'];
   if (o.tag) a[88] = [o.tag];
   a[203] = [[['星期一', 1, null, [['11:00–20:00', [[11], [20]]]]]]];
@@ -24,6 +24,14 @@ test('a shop Google marks closed is closed, in each way it says so', () => {
   assert.equal(e.closed, false);
   assert.deepEqual([e.id, e.name, e.reviews, e.hours], ['73', '示範牛肉麵', 80, [{ days: [1], start: '11:00', end: '20:00' }]]);
   assert.equal(placesIn([[1, [raw({})]], [raw({ id: 'fe' })]]).length, 2);
+});
+
+test('stars are kept with how many gave them, and only when they can be stars', () => {
+  assert.equal(entryOf(raw({ stars: 4.3000001 }))!.stars, 4.3);
+  for (const stars of [undefined, null, 0, 80, '4.3']) assert.equal('stars' in entryOf(raw({ stars }))!, false);
+  const s = placeFrom(shop({ stars: 4.3 }), '2027-01-05')!;
+  assert.deepEqual(s.v, [4.3, 80]);
+  assert.deepEqual(placeFrom(shop(), '2027-01-12', s)!.v, [4.3, 80], 'an answer without them takes nothing away');
 });
 
 test('only a shop that is surely there: open, with hours, reviews and meals, in Taiwan', () => {
@@ -72,4 +80,6 @@ test('an area file gives back what went in', () => {
   const a = placeFrom(shop(), '2027-01-05')!, b = placeFrom(shop({ id: 'bbb', spent: {}, said: [] }), '2027-01-05')!;
   const bare = ({ on: _, ...s }: typeof a) => s;
   assert.deepEqual(unpack(JSON.parse(JSON.stringify(pack([a, b])))), [bare(a), bare(b)]);
+  const c = placeFrom(shop({ id: 'ccc', stars: 4.6 }), '2027-01-05')!;
+  assert.deepEqual(unpack(JSON.parse(JSON.stringify(pack([a, c, b])))), [bare(a), bare(c), bare(b)]);
 });

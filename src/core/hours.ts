@@ -37,3 +37,20 @@ export function openAt(hours: Hours[] | undefined, c: Clock): Open {
   }
   return { state: 'closed', ...(next ? { next: next.s } : {}) };
 }
+
+/** The hours of one day, 1 to 7, in minutes from its midnight: last night's end first. */
+export function dayOf(hours: Hours[], day: number): [number, number][] {
+  const out: [number, number][] = [];
+  for (const h of hours) {
+    const s = mins(h.start), e = /^(?:00:00|23:59)$/.test(h.end) ? 1440 : mins(h.end);
+    if (h.days.includes(day)) out.push([s, e > s ? e : 1440]);
+    if (e <= s && h.days.includes(((day + 5) % 7) + 1)) out.push([0, e]);
+  }
+  out.sort((a, b) => a[0] - b[0]);
+  return out.reduce<[number, number][]>((l, x) => { const p = l.at(-1); if (p && x[0] <= p[1]) p[1] = Math.max(p[1], x[1]); else l.push([...x]); return l; }, []);
+}
+/** 11:00–14:00、17:00–02:00, as the door says it, or 公休. */
+export function dayWords(hours: Hours[], day: number): string {
+  const of = hours.filter(h => h.days.includes(day)).sort((a, b) => mins(a.start) - mins(b.start));
+  return of.some(h => h.start === '00:00' && /^(?:00:00|23:59)$/.test(h.end)) ? '24 小時' : of.map(h => `${h.start}–${h.end === '23:59' ? '24:00' : h.end}`).join('、') || '公休';
+}

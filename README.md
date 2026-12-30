@@ -12,7 +12,7 @@ open now. Not that one? Say why, and the next pick changes to fit.
 - **It learns.** Kinds you say yes to come up a little more. Only on your phone.
 - **Your spot stays on your phone.** No server, no account, no ads.
 
-It doesn't know menus or dish prices: 看菜單 opens the shop on Google Maps, where
+It doesn't know menus or dish prices: 看照片和菜單 opens the shop on Google Maps, where
 they are. Someone who already knows what they want is better off there too.
 
 ## Run it
@@ -32,7 +32,7 @@ being served (`npm run preview`), `node tools/flow.cjs` walks the whole app in a
 
 | Where | What |
 | --- | --- |
-| `data/places.ndjson.gz` | every shop: name, place, hours, spend per person, what it sells |
+| `data/places.ndjson.gz` | every shop: name, place, hours, stars, spend per person, what it sells |
 | `data/spots.json` | stations, districts and night markets to start from |
 | `scrape/refresh.ts` | asks Google Maps about every shop again |
 | `scrape/google.ts` | what is read from an answer, and nothing more |
@@ -47,6 +47,9 @@ being served (`npm run preview`), `node tools/flow.cjs` walks the whole app in a
 
 - **Only shops that are surely there:** with opening hours, ten reviews or more,
   and not marked closed. One that Google doesn't show two weeks running goes.
+- **A drawing never stands for a shop.** The drawn dishes are kinds of food: on the
+  start table and in 一起選. A shop's card shows only its own facts: what its
+  reviews keep naming, its stars, its hours, what people spend.
 - **Say only what is known.** The three types were checked against 6,000 shops
   whose menus are known: about nine in ten picks sell what was asked for, and
   most shops that sell it are found. Hotpot, Western, Japanese and single dishes
