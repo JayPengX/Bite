@@ -4,8 +4,10 @@
 Taiwan: its name, its price, where it is, and where the price came from.
 Don't like it? 換一道.
 
-- **Real menus.** Dishes and prices are read from restaurants' own ordering
-  pages and chains' own sites, and each shows its source and the day it was read.
+- **Real dishes.** From restaurants' own ordering pages, chains' own sites, and,
+  for places with no menu online, what Google Maps shows: photographed menus and
+  the dishes and prices its reviews name. Each says where it came from and when.
+  A dish whose price nobody has given says so.
 - **Your spot stays on your phone.** There is no server. The phone downloads
   the menu files for the 5 km squares around you and does the rest itself.
 - **No account**, no ads, nothing to set up. It installs as an app and keeps
@@ -35,12 +37,14 @@ request; `node tools/audit.cjs 100` opens the real page behind 100 random dishes
 
 | Where | What |
 | --- | --- |
-| `scrape/crawl.ts <source>` | reads every shop of one ordering platform into `.cache/` |
+| `scrape/crawl.ts <source>` | reads every shop of one source into `.cache/` |
 | `scrape/sources/` | one small reader per platform, each with an off switch in `index.ts` |
 | `scrape/chains.ts` | the chains' prices → `data/chains.json` |
 | `scrape/overture.py`, `places.py`, `links.py` | the open map: places to start from, chains' branches, other restaurants |
 | `scrape/geocode.py` | a shop's address → a point |
 | `scrape/dish.ts` | what a menu line is: a meal, a side, a drink, goods |
+| `scrape/photos.py`, `board.ts` | the words on photographed menus, and which price goes with which dish |
+| `scrape/said.ts` | places without a menu → `data/places.ndjson.gz` |
 | `scrape/build.ts` | menus → `data/menus.ndjson.gz`, over the last good copy |
 | `scrape/tiles.ts` | the files the app downloads → `public/data/` (not in git) |
 | `src/core/` | filtering, picking, comparing, hours, search; no screen, no network |

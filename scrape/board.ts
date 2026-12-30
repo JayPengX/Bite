@@ -3,6 +3,7 @@
 // nothing else between. Whatever is unsure is left out: a dish without a price
 // still counts, a wrong price doesn't.
 import { readDish, tidy, type Style } from './dish.ts';
+import { STYLE_OF } from './known.ts';
 
 export type Word = [corners: number[], text: string, sure: number];
 export interface Priced { n: string; p: number; s: Style; f?: 1 }
@@ -11,7 +12,9 @@ export interface Priced { n: string; p: number; s: Style; f?: 1 }
 const S = '饼猪鸡鸭鹅鱼虾面饭汤锅卤炖烧丝酱葱萝卜红鲜贝咸干麦汉热冻凉绿黄龙凤蚝肠脑杂烩馄饨饺馅馒头盖浇浆油条绵乌冬骨双综总汇经济图块个双时价格单点内带外卖厅馆两种类选择盘罗宋东坡坛泡椒麻辣鳕鲑鲔鳗鲷鱿鲍蛎蛤参药当归补养壮韩泰越';
 const T = '餅豬雞鴨鵝魚蝦麵飯湯鍋滷燉燒絲醬蔥蘿蔔紅鮮貝鹹乾麥漢熱凍涼綠黃龍鳳蠔腸腦雜燴餛飩餃餡饅頭蓋澆漿油條綿烏冬骨雙綜總匯經濟圖塊個雙時價格單點內帶外賣廳館兩種類選擇盤羅宋東坡罈泡椒麻辣鱈鮭鮪鰻鯛魷鮑蠣蛤參藥當歸補養壯韓泰越';
 const TW = new Map([...S].map((c, i) => [c, [...T][i]]));
-export const taiwanese = (s: string) => [...s].map(c => TW.get(c) ?? c).join('').replace(/^猪/, '豬');
+export const taiwanese = (s: string) => [...s].map(c => TW.get(c) ?? c).join('')
+  // Look-alikes that no dish is called.
+  .replace(/[睛晴清]魚/g, '鯖魚').replace(/陽州/g, '揚州').replace(/咖[喱哩裡理]/g, '咖哩').replace(/什[绵綿]/g, '什錦').replace(/起[土士]/g, '起士').replace(/^袍紅/, '紅');
 
 const PRICE = /^[·.\s]*(?:NT\s?\$?|\$|＄|S(?=\d{2,3}$))?\s?(\d{2,4})\s?(?:元|\$|圓|\/[份碗盤客個])?[.\s]*$/i;
 const TAIL = /^(.*?\p{Script=Han}[)）]?)[\s.·…:：\-—_~]*(?:NT\s?\$?|\$|＄)?\s?(\d{2,3})\s?(?:元|\$)?$/u;
@@ -65,11 +68,13 @@ export function board(words: Word[]): Priced[] {
     if (!prices.every(fair) || prices.some((p, i) => i && (p <= prices[i - 1] || p > prices[0] * 3))) continue;
     const text = taiwanese(raw).replace(/^[^\p{L}\p{N}(（]+|[^\p{L}\p{N})）]+$/gu, '').replace(/^\d{1,2}(?=\p{Script=Han})/u, '');
     const r = readDish(text, '主餐', Math.max(prices[0], 45));
-    if (r.kind !== 'main' || r.name.length < 3 || !/^[\p{Script=Han}\p{L}()（）/&+ ]+$/u.test(r.name) || /^(?:套餐|加|選|任選|每|限|共|第)/.test(r.name)) continue;
+    // A stall's own dish (肉圓, 小籠包) is a side on nobody's menu but a big one's.
+    const known = r.kind === 'side' ? STYLE_OF.get(r.name) : undefined;
+    if ((r.kind !== 'main' && !known) || r.name.length < (known ? 2 : 3) || !/^[\p{Script=Han}\p{L}()（）/&+ ]+$/u.test(r.name) || /^(?:套餐|加|選|任選|每|限|共|第)/.test(r.name)) continue;
     const was = by.get(r.name);
     // The same words twice at two prices: neither can be trusted.
     if (was !== undefined && (was === null || was.p !== prices[0])) { by.set(r.name, null); continue; }
-    by.set(r.name, { n: r.name, p: prices[0], s: r.style!, ...(prices.length > 1 ? { f: 1 as const } : {}) });
+    by.set(r.name, { n: r.name, p: prices[0], s: known ?? r.style!, ...(prices.length > 1 ? { f: 1 as const } : {}) });
   }
   return [...by.values()].filter(x => x !== null);
 }

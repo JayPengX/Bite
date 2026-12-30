@@ -3,9 +3,12 @@
 # memory for its words and where they stand, and dropped. Only the words are
 # kept, a line a photo, in .cache/photos.jsonl: scrape/board.ts makes sense of
 # them. Best-known places first; it can stop and carry on.
-import json, logging, os, sys, time, urllib.request
+import json, logging, os, sys, time, urllib.error, urllib.request
 from multiprocessing import get_context
 
+# One core a worker: the readers would otherwise each reach for all of them.
+for k in ('OMP_NUM_THREADS', 'OPENBLAS_NUM_THREADS', 'MKL_NUM_THREADS'):
+    os.environ[k] = '1'
 AGENT = 'BiteMenuBot/0.1'
 OUT = '.cache/photos.jsonl'
 PER_SHOP = 1
@@ -15,14 +18,16 @@ def engine():
     global _engine
     if _engine is None:
         logging.disable(50)
+        import cv2
+        cv2.setNumThreads(1)
         from rapidocr import RapidOCR
-        _engine = RapidOCR(params={'EngineConfig.onnxruntime.intra_op_num_threads': 1, 'EngineConfig.onnxruntime.inter_op_num_threads': 1, 'Global.use_cls': False})
+        _engine = RapidOCR(params={'EngineConfig.onnxruntime.intra_op_num_threads': 1, 'EngineConfig.onnxruntime.inter_op_num_threads': 1, 'Global.use_cls': False, 'Rec.rec_batch_num': 1})
     return _engine
 
 def read(job):
     fid, url, on = job
     try:
-        req = urllib.request.Request(url.rsplit('=', 1)[0] + '=w1400-h1400', headers={'user-agent': AGENT})
+        req = urllib.request.Request(url.rsplit('=', 1)[0] + '=w1000-h1000', headers={'user-agent': AGENT})
         with urllib.request.urlopen(req, timeout=25) as r:
             body = r.read()
     except urllib.error.HTTPError as e:
@@ -52,7 +57,7 @@ def jobs(done):
 if __name__ == '__main__':
     until = time.time() + 60 * float(sys.argv[sys.argv.index('--minutes') + 1] if '--minutes' in sys.argv else 110)
     n = bad = 0
-    with get_context('spawn').Pool(max(1, (os.cpu_count() or 2) - 0)) as pool, open(OUT, 'a', encoding='utf8') as out:
+    with get_context('spawn').Pool(os.cpu_count() or 2) as pool, open(OUT, 'a', encoding='utf8') as out:
         while time.time() < until:
             done = {json.loads(l)['fid'] for l in open(OUT, encoding='utf8') if l.endswith('\n')}
             todo = jobs(done)[:400]
