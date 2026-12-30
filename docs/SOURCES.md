@@ -6,23 +6,24 @@ from 4 restaurants within 1.5 km. **Both passed.**
 
 ## Landmarks
 
-`node scrape/measure.ts` counts this from the files the app downloads.
+`node scrape/measure.ts` counts this, within 1.5 km, from the files the
+app downloads.
 
 <!-- measure -->
-| Landmark | Restaurants | Meals | Of them chains |
-| --- | --- | --- | --- |
-| 臺北站（臺北市中正區） | 225 | 3,164 | 18 |
-| 公館站（臺北市中正區） | 102 | 1,643 | 11 |
-| 板橋站（新北市板橋區） | 183 | 3,272 | 18 |
-| 桃園站（桃園市桃園區） | 77 | 1,423 | 15 |
-| 新竹站（新竹市東區） | 122 | 2,033 | 15 |
-| 市政府站（臺中市西屯區） | 164 | 2,351 | 17 |
-| 臺中站（臺中市東區） | 75 | 1,074 | 13 |
-| 彰化站（彰化縣彰化市） | 36 | 617 | 12 |
-| 嘉義站（嘉義市） | 49 | 848 | 15 |
-| 臺南站（臺南市東區） | 110 | 1,502 | 14 |
-| 美麗島站（高雄市新興區） | 137 | 2,016 | 13 |
-| 花蓮站（花蓮縣花蓮市） | 38 | 687 | 7 |
+| Landmark | With a full menu | Their meals | Of them chains | Others with a dish known |
+| --- | --- | --- | --- | --- |
+| 臺北站（臺北市中正區） | 223 | 3,133 | 16 | 3,361 |
+| 公館站（臺北市中正區） | 99 | 1,604 | 8 | 1,147 |
+| 板橋站（新北市板橋區） | 184 | 3,275 | 18 | 2,822 |
+| 桃園站（桃園市桃園區） | 74 | 1,372 | 12 | 1,416 |
+| 新竹站（新竹市東區） | 119 | 1,985 | 12 | 1,813 |
+| 市政府站（臺中市西屯區） | 162 | 2,333 | 15 | 1,884 |
+| 臺中站（臺中市東區） | 70 | 987 | 8 | 1,903 |
+| 彰化站（彰化縣彰化市） | 34 | 589 | 10 | 1,466 |
+| 嘉義站（嘉義市） | 69 | 1,199 | 14 | 1,801 |
+| 臺南站（臺南市東區） | 111 | 1,551 | 14 | 2,027 |
+| 美麗島站（高雄市新興區） | 139 | 2,025 | 15 | 2,283 |
+| 花蓮站（花蓮縣花蓮市） | 35 | 597 | 4 | 692 |
 
 12 of 12 have enough; 12 without counting chains
 <!-- /measure -->
@@ -112,7 +113,22 @@ is within 27 m for half of them, within 119 m for 90%, and over 500 m off for 1%
 
 ## Checks
 
-<!-- checks -->
+Done on 30 December 2026.
+
+- **Coverage.** `node tools/coverage.ts 600`: Google Maps, searched at 600 random
+  spots, showed 10,443 places to eat; Bite had 98.6% of them (4.4% with a full
+  menu, 92.3% with a dish or a kind of food, 2.0% by name only). Every county was
+  at 94% or more. The spots are drawn near places on the open map, so an area with
+  none on it is not tested.
+- **Dishes on menus.** `node tools/audit.cjs 100`, twice: 195 of 199 random dishes were on
+  their live page at that price. The other four were hidden there: behind a tab,
+  inside a choice of meat, or by a shop whose online menu was off that day.
+- **Photographed menus.** Ten menus compared by eye: 107 of 107 prices right, 3 names
+  with a misread character, 1 with a badge stuck to it (since fixed).
+- **Prices in reviews.** 70 read by eye: about 67 were a dish at its price. The rest
+  were phrases; the commonest are now filtered.
+- **The app.** `node tools/flow.cjs`: ten dishes in a row at 12 landmarks, no request
+  after the first load, and the exact spot in no request and nowhere in storage.
 
 ## Turning one off
 
