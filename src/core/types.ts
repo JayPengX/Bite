@@ -30,7 +30,9 @@ export interface Tile {
   /** Stars and reviews, in the same order as the shops; 0: not known. */
   v?: ([number, number] | 0)[];
 }
+/** Just after a publish a server may still give the files of the page before: in another shape, it did not load. */
 export function unpack(t: Tile): Shop[] {
+  if (!t.p.every(s => s[6] in GROUPS)) throw new Error('an area file of another shape');
   return t.p.map(([n, lat, lng, id, h, r, g, ...k], i) => ({ id, n, at: [lat, lng], h: t.h[h], ...(r >= 0 ? { r: t.r[r] } : {}), ...(t.v?.[i] ? { v: t.v[i] as [number, number] } : {}), g, k: k.map(i => t.k[i]) }));
 }
 export interface Spot { n: string; a: string; at: [number, number]; k: string }

@@ -78,6 +78,9 @@ test('an area file gives back what went in', () => {
   const a = placeFrom(shop(), '2027-01-05')!, b = placeFrom(shop({ id: 'bbb', spent: {}, said: [] }), '2027-01-05')!;
   const bare = ({ on: _, ...s }: typeof a) => s;
   assert.deepEqual(unpack(JSON.parse(JSON.stringify(pack([a, b])))), [bare(a), bare(b)]);
+  const other = pack([a]) as any;
+  other.p[0].splice(6, 0, 3);
+  assert.throws(() => unpack(other), /another shape/);
   const c = placeFrom(shop({ id: 'ccc', stars: 4.6 }), '2027-01-05')!;
   assert.deepEqual(unpack(JSON.parse(JSON.stringify(pack([a, c, b])))), [bare(a), bare(c), bare(b)]);
 });
