@@ -29,9 +29,10 @@ from 4 restaurants within 1.5 km. **Both passed.**
 
 ## Google Maps: everywhere without a menu online
 
-Ordering pages reach about 1 place to eat in 20. The rest are read from Google
-Maps (`www.google.com`), place by place, starting from the map below and adding
-the neighbours each answer names. Google's `robots.txt` asks automated readers
+Ordering pages reach about 1 place to eat in 25. The rest are read from Google
+Maps (`www.google.com`). `scrape/sweep.ts` searches Taiwan block by block with 16
+food words, up to 200 places an answer, and cuts a crowded block in four. Then
+`crawl.ts gmaps` reads each place found, and each on the map below. Google's `robots.txt` asks automated readers
 to stay out of these pages; Bite reads them by its owner's decision, under its
 own name (`BiteMenuBot`), and stops at the first refusal.
 
@@ -48,6 +49,8 @@ What a place serves is taken from, best first:
 A dish without a price never passes a budget unless all of the usual spend does.
 Prices more than 24 months old are not used. Kept: the dish, the price, the month
 and the counts. Never kept: a review's words, who wrote it, a photo, or a phone number.
+Cafés, bars and cake shops are left out unless their guests name a meal. Chains'
+branches and their hours come from here too, so a branch that closed is not offered.
 A place on the map that Google no longer knows (about 1 in 4) has most likely closed
 and is left out.
 
