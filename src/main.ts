@@ -83,7 +83,7 @@ function start(trouble?: Trouble) {
     h('header', null, h('p.brand', null, 'Bite')),
     h('div.ask', null,
       h('h1', null, '今天吃什麼？'),
-      h('p.lead', null, '從你附近真實的菜單，挑一道給你。'),
+      h('p.lead', null, '從你附近真實的店，挑一道給你。'),
       trouble && h('div.notice', { role: 'alert' }, h('b', null, TROUBLE[trouble][0]), h('p', null, TROUBLE[trouble][1])),
       spot,
       h('div.or', null, h('label', { htmlFor: 'where' }, '或找一個地方'), h('div.box', null, icon('find'), box), results),
