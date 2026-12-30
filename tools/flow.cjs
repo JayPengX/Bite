@@ -4,6 +4,7 @@
 const { readFileSync } = require('node:fs');
 const { chromium } = require('playwright');
 const HOME = process.argv[2] || 'http://localhost:4173/', SHOTS = process.argv[3];
+const SIDE = /^(?:便當|排骨|雞腿|滷味|豆腐)$/;
 const wrong = [], must = (ok, what) => ok || wrong.push(what);
 const spots = JSON.parse(readFileSync('data/spots.json', 'utf8'));
 const marks = [['臺北站', '臺北'], ['公館站', '臺北'], ['板橋站', '新北'], ['桃園站', '桃園'], ['新竹站', '新竹市'], ['臺中站', '臺中'], ['彰化站', '彰化'], ['嘉義站', '嘉義'], ['臺南站', '臺南'],
@@ -95,14 +96,23 @@ const marks = [['臺北站', '臺北'], ['公館站', '臺北'], ['板橋站', '
     await tap(p, '不想吃');
     for (let i = 0; i < 12; i++) { must((await kind(p)) !== no, `${no} again`); await p.click('text=換一家'); }
     await shot(p, 'steered');
-    await p.click('.types button:has-text("麵")');
-    await tap(p, '這家沒賣麵');
+    // More of the same: every one shares its kind or a food, till that is undone.
+    await p.click('.out button');
+    const facts = async () => [await kind(p), ...(await p.locator('.wall span').allInnerTexts())];
+    for (let i = 0; i < 20 && (await facts()).length < 3; i++) await p.click('text=換一家');
+    const want = await facts(), model = await name(p);
+    await tap(p, '想吃這種');
+    for (let i = 0; i < 6; i++) { const f = await facts(); must(f[0] === want[0] || f.slice(1).some(x => !SIDE.test(x) && want.slice(1).some(y => x.includes(y) || y.includes(x))), `like ${model} (${want}): ${f}`); must((await name(p)) !== model, 'the same one again'); await p.click('text=換一家'); }
+    must(!(await p.$('.why button:has-text("想吃這種")')) && (await p.innerText('.out')).includes('像'), 'what was asked for is not shown');
+    await shot(p, 'alike');
+    await p.click('.out button');
+    must(!(await p.$('.out')), 'not undone');
     const gone = await name(p);
     await tap(p, '不要再推薦');
     const eaten = await name(p);
     await tap(p, '最近吃過');
     const kept = await p.evaluate(() => JSON.parse(localStorage.getItem('bite.v2')));
-    must(Object.values(kept.off).some(o => o.n === gone && o.why === 'never') && kept.ate[0].n === eaten && Object.keys(kept.not).length === 1, `not kept: ${JSON.stringify(kept)}`);
+    must(Object.values(kept.off).some(o => o.n === gone && o.why === 'never') && kept.ate[0].n === eaten, `not kept: ${JSON.stringify(kept)}`);
     // Chosen, then shut: the nearest, from that door, and the shut one is off the list.
     const chosen = await name(p);
     await p.click('text=就吃這家');
@@ -154,19 +164,23 @@ const marks = [['臺北站', '臺北'], ['公館站', '臺北'], ['板橋站', '
     await p.context().close();
   };
 
+  // Breakfast in the morning, and hardly any later: many visits, one pick each.
+  const hours = async () => {
+    const often = async time => { const p = await open({ ...at(marks[5]), time }); let n = 0;
+      for (let i = 0; i < 30; i++) { await p.click('text=用我的位置'); await p.waitForSelector('.name'); if ((await kind(p)) === '早餐・早午餐') n++; await p.goBack(); await p.waitForSelector('.start'); }
+      await p.context().close(); return n; };
+    const [am, pm] = await Promise.all([often('2027-01-06T07:30:00+08:00'), often('2027-01-06T18:30:00+08:00')]);
+    console.log(`breakfast shops of 30: ${am} at 7:30, ${pm} at 18:30`);
+    must(am >= 12 && pm <= 4, 'the hour is not in the pick');
+  };
+
   // Morning, night, a mountain, the sea, abroad.
   const edges = async () => {
     const town = marks[5];
     let p = await open({ ...at(town), time: '2027-01-06T08:00:00+08:00' });
     await p.click('text=用我的位置');
-    await p.click('.types button:has-text("早餐")');
+    await p.waitForSelector('.name');
     await shot(p, 'morning');
-    must(await p.$('.name'), 'no breakfast');
-    await p.context().close();
-    p = await open({ ...at(town), time: '2027-01-06T19:00:00+08:00' });
-    await p.click('text=用我的位置');
-    await p.waitForSelector('.types');
-    must(!(await p.innerText('.types')).includes('早餐'), 'breakfast at night');
     await p.context().close();
     for (const [n, latitude, longitude, time] of [['town at 3 am', 23.9, 120.69, '2027-01-06T03:00:00+08:00'], ['mountain', 23.47, 120.957], ['abroad', 35.68, 139.76]]) {
       p = await open({ geolocation: { latitude, longitude }, permissions: ['geolocation'], ...(time ? { time } : {}) });
@@ -178,7 +192,7 @@ const marks = [['臺北站', '臺北'], ['公館站', '臺北'], ['板橋站', '
     }
   };
   const run = (what, f) => f().catch(e => wrong.push(`${what}: ${e.message.split('\n').slice(0, 3).join(' ')}`));
-  await Promise.all([...[0, 1, 2, 3].map(i => run(`lane ${i}`, () => lane(i))), run('photo', photo), run('reasons', reasons), run('edges', edges)]);
+  await Promise.all([...[0, 1, 2, 3].map(i => run(`lane ${i}`, () => lane(i))), run('photo', photo), run('hours', hours), run('reasons', reasons), run('edges', edges)]);
   await b.close();
   console.log(wrong.length ? `WRONG\n- ${wrong.join('\n- ')}` : 'All as it should be');
   process.exit(wrong.length ? 1 : 0);

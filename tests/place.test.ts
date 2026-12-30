@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { entryOf, placesIn, type Entry } from '../scrape/google.ts';
-import { cleanName, foodsOf, groupOf, perPerson, placeFrom, typesOf } from '../scrape/place.ts';
+import { cleanName, foodsOf, groupOf, perPerson, placeFrom } from '../scrape/place.ts';
 import { Round } from '../scrape/refresh.ts';
 import { pack } from '../scrape/tiles.ts';
-import { BREAKFAST, NOODLE, RICE, unpack } from '../src/core/types.ts';
+import { unpack } from '../src/core/types.ts';
 
 const HOURS = [{ days: [1, 2, 3, 4, 5], start: '11:00', end: '20:00' }];
 const shop = (o: Partial<Entry> = {}): Entry => ({ id: 'aaa', name: '示範牛肉麵', at: [25.05, 121.52], closed: false, hours: HOURS, kinds: ['麵店'], reviews: 80, said: [['牛肉麵', 30], ['滷味', 9]], spent: { '1-200': 12, '200-400': 3 }, ...o });
@@ -36,16 +36,14 @@ test('stars are kept with how many gave them, and only when they can be stars', 
 
 test('only a shop that is surely there: open, with hours, reviews and meals, in Taiwan', () => {
   assert.ok(placeFrom(shop(), '2027-01-05'));
-  for (const o of [{ closed: true }, { hours: [] }, { reviews: 9 }, { at: [24.48, 118.09] }, { name: '示範牛肉麵(已歇業)' }, { name: '示範蛋糕' }, { kinds: ['咖啡店'], said: [] }] as Partial<Entry>[]) assert.equal(placeFrom(shop(o), '2027-01-05'), null, JSON.stringify(o));
+  for (const o of [{ closed: true }, { hours: [] }, { reviews: 9 }, { at: [24.48, 118.09] }, { name: '示範牛肉麵(已歇業)' }, { name: '示範蛋糕' }, { name: '示範月子餐', kinds: ['餐廳'] }, { name: '示範機場貴賓室' }, { kinds: ['咖啡店'], said: [] }] as Partial<Entry>[]) assert.equal(placeFrom(shop(o), '2027-01-05'), null, JSON.stringify(o));
+  assert.ok(placeFrom(shop({ name: '阿月子油飯' }), '2027-01-05'), 'a cook called 阿月子');
   assert.ok(placeFrom(shop({ name: '示範小館', kinds: ['咖啡店', '餐廳'], said: [['燉飯', 20]] }), '2027-01-05'), 'a café people eat rice at');
 });
 
 test('what it sells, mainly is, and is known for', () => {
   const s = placeFrom(shop(), '2027-01-05')!;
-  assert.deepEqual([s.t, s.g, s.k, s.r], [NOODLE, 'noodle', ['牛肉麵', '滷味'], [1, 200]]);
-  assert.equal(typesOf('示範早餐店', ['早餐店'], [['炒麵', 5]]), BREAKFAST | NOODLE);
-  assert.equal(typesOf('示範小吃', ['小吃店'], [['滷肉飯', 1]]), 0, 'one review is no evidence');
-  assert.equal(typesOf('示範小吃', ['小吃店'], [['滷肉飯', 2], ['泡麵包', 9]]), RICE);
+  assert.deepEqual([s.g, s.k, s.r], ['noodle', ['牛肉麵', '滷味'], [1, 200]]);
   assert.equal(groupOf('示範蔬食火鍋', ['火鍋餐廳'], []), 'veg');
   assert.equal(groupOf('示範小館', ['餐廳', '越南餐廳'], []), 'southeast');
   assert.equal(groupOf('示範小館', ['餐廳'], [['水餃', 8], ['炒飯', 2]]), 'dumpling');

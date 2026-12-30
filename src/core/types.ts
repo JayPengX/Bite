@@ -5,9 +5,6 @@ export const GROUPS = {
 } as const;
 export type Group = keyof typeof GROUPS;
 
-/** What a person can ask for. Only the ones reviews and signs tell apart well; bits, as a shop may sell several. */
-export const RICE = 1, NOODLE = 2, BREAKFAST = 4;
-
 export interface Hours { days: number[]; start: string; end: string }
 export interface Shop {
   /** Google's own number for the place, in base 36. */
@@ -19,8 +16,6 @@ export interface Shop {
   r?: [number, number];
   /** Its stars on Google, and from how many reviews. */
   v?: [number, number];
-  /** RICE, NOODLE, BREAKFAST. */
-  t: number;
   g: Group;
   /** Foods its reviews keep naming. */
   k: string[];
@@ -30,13 +25,13 @@ export interface Tile {
   h: Hours[][];
   r: [number, number][];
   k: string[];
-  /** Name, where, number, hours, spend (-1: nobody said), types, group, then its foods. */
-  p: [string, number, number, string, number, number, number, Group, ...number[]][];
+  /** Name, where, number, hours, spend (-1: nobody said), group, then its foods. */
+  p: [string, number, number, string, number, number, Group, ...number[]][];
   /** Stars and reviews, in the same order as the shops; 0: not known. */
   v?: ([number, number] | 0)[];
 }
 export function unpack(t: Tile): Shop[] {
-  return t.p.map(([n, lat, lng, id, h, r, types, g, ...k], i) => ({ id, n, at: [lat, lng], h: t.h[h], ...(r >= 0 ? { r: t.r[r] } : {}), ...(t.v?.[i] ? { v: t.v[i] as [number, number] } : {}), t: types, g, k: k.map(i => t.k[i]) }));
+  return t.p.map(([n, lat, lng, id, h, r, g, ...k], i) => ({ id, n, at: [lat, lng], h: t.h[h], ...(r >= 0 ? { r: t.r[r] } : {}), ...(t.v?.[i] ? { v: t.v[i] as [number, number] } : {}), g, k: k.map(i => t.k[i]) }));
 }
 export interface Spot { n: string; a: string; at: [number, number]; k: string }
 

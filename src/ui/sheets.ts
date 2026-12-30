@@ -73,7 +73,7 @@ export function bookSheet(b: Book, change: () => void) {
     h('p.small', null, '只存在這支手機。吃過的店兩週內不會再出現，沒開的店一個月內不會。'),
     b.ate.length > 0 && [h('h3', null, '吃過的'), h('ul.rows', null, b.ate.map(a => row(a.n, `${GROUPS[a.g]}・${day(a.on)}`, '刪掉', () => { b.ate = b.ate.filter(x => x !== a); })))],
     off.length > 0 && [h('h3', null, '不會出現的'), h('ul.rows', null, off.map(([id, o]) => row(o.n, o.why === 'never' ? '不再推薦' : `${day(o.on)} 沒開`, '恢復', () => { delete b.off[id]; })))],
-    h('button.quiet', { type: 'button', onclick: () => { b.ate = []; b.off = {}; b.not = {}; b.taste = {}; delete b.going; change(); d.close(); } }, '全部清掉，連口味一起'));
+    h('button.quiet', { type: 'button', onclick: () => { b.ate = []; b.off = {}; b.taste = {}; delete b.going; change(); d.close(); } }, '全部清掉，連口味一起'));
 }
 
 const link = (href: string, text: string) => h('a', { href, target: '_blank', rel: 'noopener noreferrer' }, text);
@@ -83,7 +83,9 @@ export async function aboutSheet() {
     facts,
     h('h3', null, '店家資料從哪裡來'),
     h('p', null, '店名、營業時間、評論常提到的菜、評分和每人花費，都來自 Google 地圖，每週更新。沒有營業時間、評論太少或已歇業的店不會出現。評論內容和留言的人都不會存。'),
-    h('p', null, 'Bite 沒有完整的菜單。「飯、麵、早餐」是看店名和評論判斷的，十家裡大約九家是對的。出發前可以按「看菜單」，在 Google 地圖確認。'),
+    h('p', null, '是哪一種店，是看店名和評論判斷的，偶爾會錯。Bite 沒有菜單，出發前可以按「看菜單」，在 Google 地圖確認。'),
+    h('h3', null, '怎麼挑的'),
+    h('p', null, '只挑現在開著、還來得及吃的店。早上多挑早餐，晚上多挑正餐；越近、越常被你選的種類越容易出現，昨天和今天吃過的種類會少一點，而且每次換都盡量不一樣。'),
     h('h3', null, '你的位置'),
     h('p', null, '確切位置只留在手機裡，不會存起來，也不會傳出去。Bite 只會下載你附近約 5 公里見方的店家資料。打開地圖後，就由那個網站處理。按「看照片」時，Bite 會問 Google 要那家店的照片，只說是哪家店，不說你在哪裡。'),
     h('h3', null, '你是店家？'),

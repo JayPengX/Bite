@@ -3,7 +3,7 @@
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { gunzipSync, gzipSync } from 'node:zlib';
 import { inTaiwan } from '../src/core/geo.ts';
-import { BREAKFAST, NOODLE, RICE, type Group, type Shop } from '../src/core/types.ts';
+import type { Group, Shop } from '../src/core/types.ts';
 import type { Entry } from './google.ts';
 
 /** A shop, the day it was last seen open for business, and how many weeks running it was not found. */
@@ -29,12 +29,6 @@ export function cleanName(s: string): string {
 
 const RICE_WORD = /飯(?!糰|店|館)|便當|丼|餐盒/, NOODLE_WORD = /麵(?!包|線糊|粉|糊|茶)|米粉|冬粉|粄條|板條|河粉|米線|烏[龍冬](?!茶)/;
 const BREAKFAST_WORD = /早餐|早午餐|早點|brunch|漢堡(?!排)|(?<!城)堡(?!仔|壘)|三明治|三文治|[吐土]司|貝果|帕尼尼|蛋餅|飯糰|燒餅|蘿蔔糕|饅頭|鐵板麵/i;
-
-export function typesOf(name: string, kinds: string[], said: [string, number][]): number {
-  const signed = (w: RegExp) => w.test(name) || kinds.some(k => w.test(k));
-  const often = (w: RegExp) => said.reduce((n, [x, v]) => n + (w.test(x) ? v : 0), 0) >= 2;
-  return (signed(RICE_WORD) || often(RICE_WORD) ? RICE : 0) | (signed(NOODLE_WORD) || often(NOODLE_WORD) ? NOODLE : 0) | (signed(BREAKFAST_WORD) ? BREAKFAST : 0);
-}
 
 // In this order: 蔬食火鍋 is first of all 素食, 越南河粉 is 泰越南洋 before it is 麵食.
 const IS: [Group, RegExp][] = [
@@ -85,8 +79,8 @@ export function perPerson(spent: Record<string, number>): [number, number] | und
 
 const MEAL = /餐|食|麵|飯|鍋|小吃|料理|菜館|燒烤|烤肉|便當|熟食|早點|漢堡|披薩|壽司|牛排|海鮮|素|熱狗|三明治|三文治|炸雞|攤|酒家|酒樓|扒房|居酒屋|餃子/;
 const NOT_MEAL = /甜品|冰品|飲料|雪糕|糕餅|餅店|咖啡|茶|酒吧(?!扒房)|酒館|珍珠|曲奇|班戟|冬甩|麵包|商店|用品|食品|食材|禮盒|旅遊|婚禮|宴會|市場|夜市|美食廣場|到會|精品|超級|便利|住宿|酒店|旅館|露營|公園|學校|教室|批發|製造|農/;
-const NOT_NAME = /ktv|麻糬|釣蝦|冰果|冰品|紅豆餅|車輪餅|飲料|手搖|豆花|剉冰|冰店|蛋糕|烘焙|麵包|甜點|超市|便利商店|7-?eleven|全家便利|全聯|星巴克|starbucks|50嵐|製麵(?:廠|所)|食品行|露營|宴會|外燴|辦桌|搬遷|搬到|搬至|移到|移至|結束營業|歇業|停業/i;
-/** Its own notice in the name counts as closed, except a day off. */
+const NOT_NAME = /ktv|麻糬|釣蝦|冰果|冰品|紅豆餅|車輪餅|飲料|手搖|豆花|剉冰|冰店|蛋糕|烘焙|麵包|甜點|超市|便利商店|7-?eleven|全家便利|全聯|星巴克|starbucks|50嵐|製麵(?:廠|所)|食品行|露營|宴會|外燴|辦桌|搬遷|搬到|搬至|移到|移至|結束營業|歇業|停業|(?<!阿)月子|三溫暖|汗蒸|禮賓室|貴賓室/i;
+/** Its own notice in the name counts as closed, except a day off. 月子餐 is brought to mothers at home; a lounge or a sauna is no place to walk into for lunch. */
 export function servesMeals(name: string, kinds: string[], said: [string, number][]): boolean {
   if (NOT_NAME.test(name) || !kinds.length || !kinds.some(k => MEAL.test(k) && !NOT_MEAL.test(k))) return false;
   // Mainly a café, a bar or a sweet shop: only when people go there to eat a meal.
@@ -100,7 +94,7 @@ export function placeFrom(e: Entry, on: string, was?: Place): Place | null {
   // A list of places leaves out what the reviews say: then what they said before still stands.
   if (!/\p{L}/u.test(n) || !(was && !e.said.length) && !servesMeals(e.name, e.kinds, e.said)) return null;
   const r = perPerson(e.spent) ?? was?.r, keep = was && !e.said.length;
-  return { id: e.id, n, at: e.at, on, h: e.hours, ...(r ? { r } : {}), ...(e.stars ? { v: [e.stars, e.reviews] as [number, number] } : was?.v ? { v: was.v } : {}), t: keep ? was.t : typesOf(e.name, e.kinds, e.said), g: keep ? was.g : groupOf(n, e.kinds, e.said), k: keep ? was.k : foodsOf(e.said) };
+  return { id: e.id, n, at: e.at, on, h: e.hours, ...(r ? { r } : {}), ...(e.stars ? { v: [e.stars, e.reviews] as [number, number] } : was?.v ? { v: was.v } : {}), g: keep ? was.g : groupOf(n, e.kinds, e.said), k: keep ? was.k : foodsOf(e.said) };
 }
 
 export const FILE = 'data/places.ndjson.gz';

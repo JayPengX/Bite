@@ -9,12 +9,10 @@ export interface Book {
   want: Want;
   ate: Ate[];
   off: Record<string, Off>;
-  /** Shops that turned out not to sell a type: its bits. */
-  not: Record<string, number>;
   /** Yes and no to each kind, from -5 to 5. */
   taste: Partial<Record<Group, number>>;
   /** The shop just chosen, for when they get there and it is shut. */
-  going?: { shop: Shop; type: number; at: number };
+  going?: { shop: Shop; at: number };
 }
 
 const KEY = 'bite.v2';
@@ -31,7 +29,6 @@ export function read(raw: string | null): Book {
     want: { budget: typeof w.budget === 'number' && w.budget > 0 ? w.budget : null, radius: RADII.includes(w.radius) ? w.radius : START.radius },
     ate: (Array.isArray(j?.ate) ? j.ate : []).filter((a: any) => typeof a?.id === 'string' && typeof a.n === 'string' && a.g in GROUPS && isDay(a.on)).slice(0, 100),
     off: pairs<Off>(j?.off, v => typeof v?.n === 'string' && isDay(v.on) && (v.why === 'never' || v.why === 'shut')),
-    not: pairs<number>(j?.not, v => typeof v === 'number'),
     taste: pairs<number>(j?.taste, (v, k) => k in GROUPS && typeof v === 'number' && Math.abs(v) <= 5),
     ...(typeof s?.id === 'string' && typeof s.n === 'string' && Array.isArray(s.at) && typeof j.going.at === 'number' ? { going: j.going } : {})
   };
@@ -55,8 +52,8 @@ export function hidden(b: Book, today: string): Set<string> {
     ...Object.entries(b.off).filter(([, o]) => o.why === 'never' || days(o.on, today) < SHUT).map(([id]) => id)
   ]);
 }
+/** Kinds eaten today or yesterday. */
+export const lately = (b: Book, today: string) => new Set(b.ate.filter(a => days(a.on, today) < 2).map(a => a.g));
 export function likes(b: Book, g: Group, by: 1 | -1) {
   b.taste[g] = Math.max(-5, Math.min(5, (b.taste[g] ?? 0) + by));
 }
-/** What the person has said a shop does not sell, taken off it. */
-export const corrected = (b: Book, s: Shop): Shop => (b.not[s.id] ? { ...s, t: s.t & ~b.not[s.id] } : s);

@@ -23,8 +23,9 @@ When you don't know what to eat, Bite picks one place near you in Taiwan that is
 
 ## Features
 
-- **One answer, not a list:** 隨便, 飯, 麵, or 早餐・早午餐 in the morning.
+- **One answer, not a list, and nothing to choose first:** Bite goes by the hour, how near a place is, what you ate lately and what you tend to say yes to, and each turn differs from the ones before.
 - **Turn it down with a reason:** 太遠, 太貴, 不想吃這種, 最近吃過. You find out what you want by saying what you don't.
+- **Close, but not this one?** 想吃這種，換別家 looks for the same food elsewhere.
 - **沒開？** At a shut door, one tap gives the nearest open place, from that door.
 - **一起選:** pass the phone round. Each person crosses out what they don't want, and Bite picks from what is left.
 - **It learns:** kinds you say yes to come up a little more. Only on your phone.
@@ -54,7 +55,8 @@ phone: the squares near you ─► src/core/round.ts ─► one shop ─► why 
 ```
 
 - **Only shops that are surely there:** with opening hours, ten reviews or more, and not marked closed. One that Google doesn't show two weeks running goes.
-- **Say only what is known:** the three types were checked against 6,000 shops whose menus are known. About nine in ten picks sell what was asked for, and most shops that sell it are found. Hotpot, Western, Japanese and single dishes did far worse, so nobody can ask for them, only rule them out.
+- **No menu of kinds to ask from:** food doesn't sort into a few boxes, and a shop's kind is read from its name and reviews, which is sometimes wrong. A kind only makes a pick more or less likely, unless you rule it out.
+- **Variety by food, not only by kind:** 牛肉麵 at a noodle shop and at a Taiwanese kitchen count as the same. Fifty noodle shops don't get fifty chances to four curry houses' four.
 - **A drawing never stands for a shop:** the drawn dishes are kinds of food, on the start table and in 一起選. A shop's card shows only its own facts: what its reviews keep naming, its stars, its hours, what people spend.
 - **The exact spot never leaves memory:** not in a request, an address, storage or a log. A shop just chosen is kept on the phone for three hours, for 沒開.
 - **A photo only on a tap,** and only when it is surely that shop's. Google gives 1,000 a month free, so the server stops at 900; it is told the shop, never where you are, and keeps nothing.
