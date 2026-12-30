@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { inTaiwan, metres, tilesAround } from '../src/core/geo.ts';
+import { takenBy, whyNot } from '../src/photo.ts';
 import { dayOf, dayWords, openAt, taiwan } from '../src/core/hours.ts';
 import { brand, calm, fits, fresh, nearest, openShops, pick, show, START, type Offer } from '../src/core/round.ts';
 import { search } from '../src/core/search.ts';
@@ -21,6 +22,14 @@ test('open now, by Taiwan’s clock, past midnight too', () => {
   assert.equal(openAt(late, { day: 7, min: 60, date: '' }).state, 'open');
   assert.equal(openAt(late, { day: 7, min: 180, date: '' }).state, 'closed');
   assert.deepEqual(openAt([{ days: [1], start: '11:00', end: '14:00' }], { day: 1, min: 600, date: '' }), { state: 'closed', next: '11:00' });
+});
+
+test('a photo names who took it, and why there is none is told apart', () => {
+  const by = (x: unknown) => takenBy(encodeURIComponent(JSON.stringify(x)));
+  assert.deepEqual(by(['示範客人', 'https://maps.google.com/maps/contrib/1']), ['示範客人', 'https://maps.google.com/maps/contrib/1']);
+  assert.deepEqual(by(['示範客人', 'javascript:alert(1)']), ['示範客人', '']);
+  assert.deepEqual([by(['', 'x']), by(3), takenBy(null), takenBy('%')], [undefined, undefined, undefined, undefined]);
+  assert.deepEqual([whyNot(404, 'NO_PHOTO'), whyNot(404, 'NOT_FOUND'), whyNot(429, 'CAP_REACHED'), whyNot(429, 'RATE_LIMITED'), whyNot(502, 0)], ['none', 'failed', 'full', 'failed', 'failed']);
 });
 
 test('a day’s hours, as a bar and in words', () => {

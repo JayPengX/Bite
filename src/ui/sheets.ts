@@ -83,9 +83,9 @@ export async function aboutSheet() {
     facts,
     h('h3', null, '店家資料從哪裡來'),
     h('p', null, '店名、營業時間、評論常提到的菜、評分和每人花費，都來自 Google 地圖，每週更新。沒有營業時間、評論太少或已歇業的店不會出現。評論內容和留言的人都不會存。'),
-    h('p', null, 'Bite 沒有完整的菜單。「飯、麵、早餐」是看店名和評論判斷的，十家裡大約九家是對的。出發前可以按「看照片和菜單」，在 Google 地圖確認。'),
+    h('p', null, 'Bite 沒有完整的菜單。「飯、麵、早餐」是看店名和評論判斷的，十家裡大約九家是對的。出發前可以按「看菜單」，在 Google 地圖確認。'),
     h('h3', null, '你的位置'),
-    h('p', null, '確切位置只留在手機裡，不會存起來，也不會傳出去。Bite 只會下載你附近約 5 公里見方的店家資料。打開地圖後，就由那個網站處理。'),
+    h('p', null, '確切位置只留在手機裡，不會存起來，也不會傳出去。Bite 只會下載你附近約 5 公里見方的店家資料。打開地圖後，就由那個網站處理。按「看照片」時，Bite 會問 Google 要那家店的照片，只說是哪家店，不說你在哪裡。'),
     h('h3', null, '你是店家？'),
     h('p', null, '資料不對，或不想出現在 Bite，請到 ', link('https://github.com/JayPengX/Bite/issues/new', 'Bite 的 GitHub'), ' 告訴我們店名和分店，會更正或移除。'),
     h('p.small', null, '車站和行政區來自 ', link('https://overturemaps.org/', 'Overture Maps Foundation'), '，含 ', link('https://www.openstreetmap.org/copyright', '© OpenStreetMap 貢獻者'), '（ODbL）。'));

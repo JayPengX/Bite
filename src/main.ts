@@ -5,6 +5,7 @@ import { calm, fits, fresh, nearest, openShops, pick, RADII, show, type Mood, ty
 import { search } from './core/search.ts';
 import { BREAKFAST, GROUPS, NOODLE, RICE, type Group, type Shop, type Spot } from './core/types.ts';
 import * as data from './data.ts';
+import { photoHad, photoOf, type NoPhoto, type Photo } from './photo.ts';
 import { corrected, GOING, hidden, likes, load, save, type Book } from './store.ts';
 import { dish, table } from './ui/dishes.ts';
 import { h, icon } from './ui/dom.ts';
@@ -293,6 +294,34 @@ function week(s: Shop) {
     h('ul', null, [1, 2, 3, 4, 5, 6, 7].map(d => h('li', { 'aria-current': d === day && 'date' }, h('span', null, `週${'一二三四五六日'[d - 1]}`), h('span', null, dayWords(s.h, d))))));
 }
 
+const NO_PHOTO: Record<NoPhoto, string> = {
+  none: 'Google 沒有這家店的照片。',
+  full: '這個月的照片額度用完了。按「看菜單」，Google 地圖上有。',
+  failed: '照片沒有出來，等一下再試一次。'
+};
+/** Its photo, once asked for: the one button here that uses the network. */
+function photos(s: Shop) {
+  const box = h('div.photo', { 'aria-live': 'polite' });
+  const button = h('button', { type: 'button', onclick: async () => {
+    if (box.classList.contains('waiting')) return;
+    box.classList.add('waiting');
+    box.replaceChildren(h('p.hush', null, '正在拿照片'));
+    box.scrollIntoView({ block: 'nearest' });
+    put(await photoOf(s));
+  } }, icon('photo'), '看照片');
+  const put = (got: Photo | NoPhoto) => {
+    box.classList.remove('waiting');
+    if (got !== 'failed') button.remove();
+    if (typeof got === 'string') return box.replaceChildren(h('p', null, NO_PHOTO[got]));
+    const [name, page] = got.by ?? [];
+    box.replaceChildren(h('figure', null, h('img', { src: got.src, alt: `${s.n}的照片` }),
+      h('figcaption', null, name && [page ? h('a', { href: page, target: '_blank', rel: 'noopener noreferrer' }, name) : name, '・'], h('span', { translate: false }, 'Google Maps'))));
+  };
+  const had = photoHad(s);
+  if (had) put(had);
+  return { box, button: had ? null : button };
+}
+
 function result(o: Offer, note: string) {
   const s = o.shop, size = s.n.length > 14 ? 'long' : s.n.length > 7 ? 'mid' : 'short';
   /** Not this one, and why: the next is chosen by it. */
@@ -307,6 +336,7 @@ function result(o: Offer, note: string) {
   ];
   const fact = (label: string, value: string, more = '', cls = '') => value && h(`div${cls}`, null, h('dt', null, label), h('dd', null, h('b', null, value), more && h('span', null, more)));
   const feet = walk(o.away), soon = o.open.state === 'open' && o.open.left <= 60;
+  const pic = photos(s);
   const slip = h(`article.slip.of-${s.g}`, { 'aria-label': '這一家' },
     h('div.said', null,
       h('div.tag', null,
@@ -315,14 +345,14 @@ function result(o: Offer, note: string) {
       // What its reviews keep naming, hung up like the strips on a noodle shop's wall.
       s.k.length > 0 && h('div.wall', { role: 'group', 'aria-label': '評論常提到' }, h('small', null, '評論常提到'), s.k.map(k => h('span', null, k))),
       h(`h1.name.${size}`, { tabIndex: -1 }, ...byWord(s.n))),
-    h('div.shop', null,
+    h('div.shop', null, pic.box,
       h('dl.facts', null,
         feet ? fact('走路約', `${feet} 分鐘`, `直線 ${far(o.away)}`) : fact('直線', far(o.away)),
         s.r && fact('每人約', spend(s.r)),
         fact(...openWords(o), '', soon ? '.soon' : '')),
       week(s),
-      h('div.links', null,
-        h('a', { href: onMap(s), target: '_blank', rel: 'noopener noreferrer' }, icon('out'), '看照片和菜單'),
+      h('div.links', null, pic.button,
+        h('a', { href: onMap(s), target: '_blank', rel: 'noopener noreferrer' }, icon('out'), '看菜單'),
         h('a', { href: delivered(s), target: '_blank', rel: 'noopener noreferrer' }, icon('find'), '查外送'))));
   const reasons = h('section.why', { 'aria-label': '換一家，順便說為什麼' }, h('p', null, note), h('div', null, why.map(([label, f]) => h('button', { type: 'button', onclick: not(f) }, label))));
   const act = h('div.act', null,

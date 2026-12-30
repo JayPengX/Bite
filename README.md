@@ -10,9 +10,10 @@ open now. Not that one? Say why, and the next pick changes to fit.
 - **一起選.** Pass the phone round: each person crosses out what they don't want,
   and Bite picks from what is left.
 - **It learns.** Kinds you say yes to come up a little more. Only on your phone.
-- **Your spot stays on your phone.** No server, no account, no ads.
+- **Your spot stays on your phone.** No account, no ads.
+- **看照片.** One tap, one real photo of that shop.
 
-It doesn't know menus or dish prices: 看照片和菜單 opens the shop on Google Maps, where
+It doesn't know menus or dish prices: 看菜單 opens the shop on Google Maps, where
 they are. Someone who already knows what they want is better off there too.
 
 ## Run it
@@ -39,6 +40,7 @@ being served (`npm run preview`), `node tools/flow.cjs` walks the whole app in a
 | `scrape/place.ts` | which shops count, what each sells and mainly is |
 | `scrape/tiles.ts` | the files the app downloads, by area |
 | `src/core/round.ts` | what fits, and which one is next |
+| `src/photo.ts` | a shop's photo, asked of Orbit-Core's `/bite/photo` |
 | `src/store.ts` | what the phone remembers |
 | `src/main.ts`, `src/ui/` | the screens |
 | `src/ui/dishes.ts` | the round table and a drawn dish for each kind of food |
@@ -57,8 +59,11 @@ being served (`npm run preview`), `node tools/flow.cjs` walks the whole app in a
 - **The exact spot never leaves memory:** not in a request, an address, storage or a
   log. The phone asks for squares of about 5 km. A shop just chosen is kept on
   the phone for three hours, for 沒開.
-- **From Google, facts only:** never a review's words, a reviewer, a photo or a phone
-  number. The reader says who it is and stops when refused.
+- **A photo only on a tap,** and only when it is surely that shop's. Google gives 1,000
+  a month free, so Orbit-Core's server stops at 900; it is told the shop, never where
+  you are, and keeps nothing.
+- **From Google, only facts are kept:** never a review's words, a reviewer, a photo or a
+  phone number. The reader says who it is and stops when refused.
 
 ## Every week
 
