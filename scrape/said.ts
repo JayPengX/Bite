@@ -152,33 +152,33 @@ export const FILE = 'data/places.ndjson.gz';
 export const readPlaces = (): Place[] =>
   existsSync(FILE) && !OFF.has('gmaps') ? gunzipSync(readFileSync(FILE)).toString('utf8').split('\n').filter(Boolean).map(l => JSON.parse(l)) : [];
 
-/** A menu photo not read this round still says what it said last time. */
-export const lastPhoto = (was: Place | undefined, today: string): Named[] =>
-  (was?.d ?? []).filter(x => x.v === -3 && x.on && months(x.on, today) <= FRESH_MONTHS);
+/** A menu photo not read this round still says what it said last time; one read again speaks for itself. */
+export const lastPhoto = (was: Place | undefined, today: string, again?: Set<string>): Named[] =>
+  (was?.d ?? []).filter(x => x.v === -3 && x.on && !again?.has(x.on) && months(x.on, today) <= FRESH_MONTHS);
 
 function main() {
   const by = new Map(readPlaces().map(p => [p.c, p]));
   const lines = existsSync('.cache/gmaps.jsonl') ? readFileSync('.cache/gmaps.jsonl', 'utf8').split('\n').filter(Boolean) : [];
   // Photos of one menu, front and back; a dish at two prices is the newer photo's.
-  const menus = new Map<string, Named[]>(), tried = new Set<string>();
+  const menus = new Map<string, Named[]>(), tried = new Map<string, Set<string>>();
   if (existsSync('.cache/photos.jsonl'))
     for (const l of readFileSync('.cache/photos.jsonl', 'utf8').split('\n').filter(Boolean)) {
       const r = JSON.parse(l) as { fid: string; on: string; words?: Word[] };
-      tried.add(r.fid);
+      tried.set(r.fid, (tried.get(r.fid) ?? new Set()).add(r.on));
       if (!r.words?.length || !r.on || months(r.on, new Date().toISOString()) > FRESH_MONTHS) continue;
       const was = menus.get(r.fid) ?? [];
       const now = board(r.words).map(b => ({ ...b, v: -3, on: r.on }));
       menus.set(r.fid, [...was, ...now].sort((a, b) => (a.on! < b.on! ? 1 : -1)));
     }
   // Photos that said nothing: scrape/photos.py goes on to that place's next one.
-  if (tried.size) writeFileSync('.cache/again.json', JSON.stringify([...tried].filter(f => !menus.get(f)?.length)));
+  if (tried.size) writeFileSync('.cache/again.json', JSON.stringify([...tried.keys()].filter(f => !menus.get(f)?.length)));
   let read = 0;
   for (const l of lines) {
     const r = JSON.parse(l) as Read;
     if (!r.seen) continue;
     read++;
     const c = BigInt(r.seen.fid.split(':')[1]).toString(36);
-    const p = OFF.has(`gmaps:${r.id}`) ? null : placeFrom(r, tried.has(r.seen.fid) ? menus.get(r.seen.fid) : lastPhoto(by.get(c), r.at));
+    const p = OFF.has(`gmaps:${r.id}`) ? null : placeFrom(r, menus.get(r.seen.fid)?.length ? menus.get(r.seen.fid) : lastPhoto(by.get(c), r.at, tried.get(r.seen.fid)));
     if (p) by.set(c, p);
     else by.delete(c);
   }

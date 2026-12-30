@@ -87,6 +87,10 @@ test('a menu photo not read again keeps its prices, for two years', () => {
   const was = { c: 'a', n: '示範麵店', at: [23.5, 120.5] as [number, number], on: '2026-01-01', d: [{ n: '牛肉麵', s: 'noodle' as const, v: -3, p: 120, on: '2025-03' }, { n: '乾麵', s: 'noodle' as const, v: 4 }, { n: '湯麵', s: 'noodle' as const, v: -3, p: 60, on: '2023-01' }] };
   assert.deepEqual(lastPhoto(was, '2026-06-01').map(x => x.n), ['牛肉麵']);
   assert.deepEqual(lastPhoto(undefined, '2026-06-01'), []);
+  // The same photo read again and now saying nothing takes its old word back; a newer one that can't be read doesn't.
+  const month = lastPhoto(was, '2026-06-01')[0].on!;
+  assert.deepEqual(lastPhoto(was, '2026-06-01', new Set([month])), []);
+  assert.equal(lastPhoto(was, '2026-06-01', new Set(['2026-05-31'])).length, 1);
 });
 
 test('the plainest dishes count, by review and by sign', () => {

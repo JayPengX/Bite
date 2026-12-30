@@ -61,8 +61,8 @@ how much of it Bite has (it needs the crawl's `.cache/`).
 ## The weekly round
 
 `.github/workflows/menus.yml` reads everything again and keeps the result as
-the `menus` release. It runs by hand, or every Tuesday morning once the
-repository variable `MENUS` is `on`. A menu that shrinks by half or jumps in
+the `menus` release. It runs every Tuesday morning, or by hand; the
+repository variable `MENUS` set to `off` stops it. A menu that shrinks by half or jumps in
 price is held until the next round says the same.
 
 `.github/workflows/deploy.yml` publishes to Cloudflare Pages, by hand only.

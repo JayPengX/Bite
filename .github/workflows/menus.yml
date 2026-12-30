@@ -1,7 +1,8 @@
 # Reads every menu again, once a week, and keeps the result as the `menus`
 # release: the newest good copy, without a new one in git's history each week.
-# Off until this file is on the default branch and MENUS is set to `on` in the
-# repository's variables; a run by hand works any time.
+# Runs once this file is on the default branch; the repository variable MENUS set to
+# `off` stops it, and a run by hand works any time. Orbit-Core's bite-site.yml puts
+# the result on the live site the morning after.
 name: menus
 on:
   schedule: [{ cron: '37 17 * * 1' }]
@@ -10,7 +11,7 @@ permissions: { contents: read }
 concurrency: { group: menus, cancel-in-progress: false }
 jobs:
   read:
-    if: github.event_name == 'workflow_dispatch' || vars.MENUS == 'on'
+    if: github.event_name == 'workflow_dispatch' || vars.MENUS != 'off'
     runs-on: ubuntu-latest
     timeout-minutes: 355
     strategy:
@@ -35,7 +36,7 @@ jobs:
   # Google Maps: everywhere without a menu online. Only the finished places
   # leave this job, never what the reviews or the photos said word for word.
   places:
-    if: github.event_name == 'workflow_dispatch' || vars.MENUS == 'on'
+    if: github.event_name == 'workflow_dispatch' || vars.MENUS != 'off'
     runs-on: ubuntu-latest
     timeout-minutes: 355
     env: { GH_TOKEN: '${{ github.token }}', GH_REPO: '${{ github.repository }}' }
