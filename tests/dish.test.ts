@@ -76,3 +76,8 @@ test('a menu code goes, a grade of beef stays, and a name is said once', () => {
   assert.equal(name('M9 和牛牛排飯'), 'M9 和牛牛排飯');
   assert.equal(name('日式炒麵(日式炒麵)'), '日式炒麵');
 });
+
+test('a price written into the name comes off it', () => {
+  assert.equal(readDish('鮪魚三明治45', '三明治', 45).name, '鮪魚三明治');
+  assert.equal(readDish('鮪魚三明治45', '三明治', 60).name, '鮪魚三明治45');
+});

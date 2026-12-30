@@ -37,30 +37,37 @@ for (const s of shops.sort((a, b) => (a.on === b.on ? b.menu!.length - a.menu!.l
   kept.push(s);
 }
 
+// Google knows which branches are still there and when they open; the open map
+// alone lists a good many that closed. Without a full read, the map will do.
+const seen = readPlaces(), whole = seen.length > 100_000, branchOf = new Set<string>();
 const chains: ChainMenu[] = [];
 const branches: Record<string, [string, number, number][]> = existsSync('.cache/branches.json') ? json('.cache/branches.json') : {};
 for (const c of (existsSync('data/chains.json') ? json('data/chains.json') : []) as Chain[]) {
-  const seen = new Set<string>();
+  const said = new Set<string>();
   const menu = c.menu.flatMap(l => {
     const d = chainDish(c.id, l);
-    if (d.kind !== 'main' || seen.has(d.name)) return [];
-    seen.add(d.name);
+    if (d.kind !== 'main' || said.has(d.name)) return [];
+    said.add(d.name);
     return [{ n: d.name, p: l.price, s: d.style ?? 'set', t: tagsOf(d.name, l.area), on: l.at, ...(l.from ? { f: 1 as const } : {}), ...(l.url ? { u: l.url } : {}) }];
   });
   if (menu.length < 3 || OFF.has(c.id)) continue;
   chains.push({ id: c.id, name: c.name, kind: c.kind, via: c.via, url: c.url, menu });
   const rule = new RegExp(c.match);
-  for (const [n, lat, lng] of branches[c.id] ?? []) {
+  const mapped = whole ? seen.filter(p => rule.test(key(p.n))).map(p => ({ n: p.n, at: p.at, h: p.h, c: p.c })) : (branches[c.id] ?? []).map(([n, a, b]) => ({ n, at: [a, b] as [number, number], h: undefined, c: '' }));
+  for (const { n, at: [lat, lng], h, c: cid } of mapped) {
+    branchOf.add(cid);
     // A branch with its own ordering page is read from there.
     if (close([lat, lng], 200).some(s => rule.test(key(s.n)))) continue;
-    kept.push({ id: `chain:${c.id}:${lat},${lng}`, n: n.includes(c.name) || /\p{Script=Han}{2}/u.test(n) ? n.replace(/^(?:スシロー|Louisa Coffee|Louisa|Pizza Hut|KFC|MOS Burger)\s*(?=\p{Script=Han}{3})/iu, '') : c.name, at: [lat, lng], on: today, src: 'chain', chain: c.id });
+    kept.push({ id: `chain:${c.id}:${lat},${lng}`, n: n.includes(c.name) || /\p{Script=Han}{2}/u.test(n) ? n.replace(/^(?:スシロー|Louisa Coffee|Louisa|Pizza Hut|KFC|MOS Burger)\s*(?=\p{Script=Han}{3})/iu, '') : c.name, at: [lat, lng], on: today, src: 'chain', chain: c.id, ...(h ? { h } : {}) });
   }
 }
 
 // The places with no menu, except those already here under some spelling.
 const mine = new Map<string, Shop[]>();
 for (const s of kept) mine.set(cell(s.at), [...(mine.get(cell(s.at)) ?? []), s]);
-const places = readPlaces().filter(p => !around(p.at).flatMap(c => mine.get(c) ?? []).some(s => metres(s.at, p.at) <= 150 && (sameName(s.n, p.n) || (s.chain && metres(s.at, p.at) < 60 && key(p.n).includes(key(chains.find(c => c.id === s.chain)!.name))))));
+// What an ordering page leaves out, Google's entry for the same door says.
+for (const p of seen) if (p.h) for (const s of around(p.at).flatMap(c => mine.get(c) ?? [])) if (!s.h?.length && metres(s.at, p.at) <= 150 && sameName(s.n, p.n)) s.h = p.h;
+const places = seen.filter(p => !branchOf.has(p.c) && !around(p.at).flatMap(c => mine.get(c) ?? []).some(s => metres(s.at, p.at) <= 150 && (sameName(s.n, p.n) || (s.chain && metres(s.at, p.at) < 60 && key(p.n).includes(key(chains.find(c => c.id === s.chain)!.name))))));
 const served = places.filter(p => p.d.length);
 
 rmSync(OUT, { recursive: true, force: true });

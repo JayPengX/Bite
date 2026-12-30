@@ -134,7 +134,6 @@ export const gmaps: Source = {
   lanes: 16,
   async list() {
     const all: [string, number, number][] = existsSync('.cache/food.json') ? JSON.parse(readFileSync('.cache/food.json', 'utf8')) : [];
-    const have: Record<string, [string, number, number][]> = existsSync('.cache/covered.json') ? JSON.parse(readFileSync('.cache/covered.json', 'utf8')) : {};
     // Places Google itself showed: beside others, or to scrape/sweep.ts block by block.
     const found = new Map<string, [string, number, number]>(), seen = new Set<string>(), read = new Set<string>();
     if (existsSync('.cache/gmaps.jsonl'))
@@ -150,12 +149,11 @@ export const gmaps: Source = {
     const cell = (a: number, b: number) => `${Math.round(a * 400)}_${Math.round(b * 400)}`;
     const by = new Map<string, [string, number, number][]>();
     for (const f of found.values()) by.set(cell(f[1], f[2]), [...(by.get(cell(f[1], f[2])) ?? []), f]);
-    const beside = (grid: (k: string) => [string, number, number][] | undefined, [n, a, b]: [string, number, number]) =>
-      [-1, 0, 1].some(i => [-1, 0, 1].some(j => (grid(cell(a + i / 400, b + j / 400)) ?? []).some(s => metres([s[1], s[2]], [a, b]) < 150 && sameName(s[0], n))));
+    const shown = ([n, a, b]: [string, number, number]) =>
+      [-1, 0, 1].some(i => [-1, 0, 1].some(j => (by.get(cell(a + i / 400, b + j / 400)) ?? []).some(s => metres([s[1], s[2]], [a, b]) < 150 && sameName(s[0], n))));
     // One place once: by Google's own entry where it has shown one.
-    return [...all.filter(f => read.has(`${f[1]},${f[2]},${f[0]}`) || !beside(k => by.get(k), f)), ...[...found].filter(([fid]) => !seen.has(fid)).map(([, f]) => f)]
-      .filter(f => !NOT_A_MEAL.test(f[0]) && !beside(k => have[k], f)
-    ).map(([n, a, b]) => `${a},${b},${n}`);
+    return [...all.filter(f => read.has(`${f[1]},${f[2]},${f[0]}`) || !shown(f)), ...[...found].filter(([fid]) => !seen.has(fid)).map(([, f]) => f)]
+      .filter(f => !NOT_A_MEAL.test(f[0])).map(([n, a, b]) => `${a},${b},${n}`);
   },
   async read(h, id, today) {
     const [lat, lng, ...rest] = id.split(',');

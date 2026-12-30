@@ -94,7 +94,8 @@ export function fits(o: Offer, w: Want): boolean {
     // No price of its own: what people spend there must fit, all of it.
     (w.budget === null || (!o.old && (o.dish.p || (o.shop.r?.[1] ?? Infinity)) <= w.budget)) &&
     (!w.priced || o.dish.p > 0) &&
-    (w.closed || o.open.state !== 'closed') &&
+    // Closing in minutes is closed: nobody gets there in time.
+    (w.closed || (o.open.state !== 'closed' && !(o.open.state === 'open' && o.open.left < 20))) &&
     modeFits(o.shop.m, w.mode) &&
     !avoids(o.dish.t, w.avoid)
   );

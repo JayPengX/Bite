@@ -109,7 +109,8 @@ export const channelOf = (rawName: string, rawArea: string): Channel => {
 export interface Read { name: string; kind: Kind; style?: Style }
 
 export function readDish(rawName: string, rawArea: string, price: number, type = 'item'): Read {
-  const name = chinese(dishName(chinese(tidy(rawName))));
+  // 三明治45 at $45 is a 三明治.
+  const name = chinese(dishName(chinese(tidy(rawName)))).replace(new RegExp(`(?<=\\p{Script=Han})\\s*\\$?${price}元?$`, 'u'), '');
   const area = tidy(rawArea);
   const is = (kind: Kind, style?: Style): Read => ({ name, kind, ...(style ? { style } : {}) });
   if (!name || name.length > 26 || !/[\p{L}]/u.test(name)) return is('other');

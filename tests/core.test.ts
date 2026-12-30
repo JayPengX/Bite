@@ -35,6 +35,13 @@ test('distance, closed shops, and how to eat', () => {
   assert.deepEqual(kept(s, { radius: 2000, closed: true, mode: 'del' }), ['休飯']);
 });
 
+test('a shop closing in minutes is not offered', () => {
+  const s = (end: string) => [shop('a', 100, [dish('甲飯', 100)], { h: [{ days: [3], start: '08:00', end }] })];
+  assert.deepEqual(kept(s('12:19'), {}), []);
+  assert.deepEqual(kept(s('12:20'), {}), ['甲飯']);
+  assert.deepEqual(kept(s('12:19'), { closed: true }), ['甲飯']);
+});
+
 test('a shop away until a date is closed until it has passed', () => {
   const s = (x: string) => [shop('a', 100, [dish('甲飯', 100)], { x, h: [{ days: [3], start: '08:00', end: '20:00' }] })];
   assert.deepEqual(kept(s('2026-01-07'), {}), []);
