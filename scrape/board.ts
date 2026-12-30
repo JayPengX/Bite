@@ -14,7 +14,7 @@ const T = '餅豬雞鴨鵝魚蝦麵飯湯鍋滷燉燒絲醬蔥蘿蔔紅鮮貝鹹
 const TW = new Map([...S].map((c, i) => [c, [...T][i]]));
 export const taiwanese = (s: string) => [...s].map(c => TW.get(c) ?? c).join('')
   // Look-alikes that no dish is called.
-  .replace(/[睛晴清]魚/g, '鯖魚').replace(/陽州/g, '揚州').replace(/咖[喱哩裡理]/g, '咖哩').replace(/什[绵綿]/g, '什錦').replace(/起[土士]/g, '起士').replace(/^袍紅/, '紅');
+  .replace(/[睛晴清]魚/g, '鯖魚').replace(/陽州/g, '揚州').replace(/叛條/g, '粄條').replace(/肉[焕煥]/g, '肉焿').replace(/鷄/g, '雞').replace(/咖[喱哩裡理]/g, '咖哩').replace(/什[绵綿]/g, '什錦').replace(/起[土士]/g, '起士').replace(/^袍紅/, '紅');
 
 const PRICE = /^[·.\s]*(?:NT\s?\$?|\$|＄|S(?=\d{2,3}$))?\s?(\d{2,4})\s?(?:元|\$|圓|\/[份碗盤客個])?[.\s]*$/i;
 const TAIL = /^(.*?\p{Script=Han}[)）]?)[\s.·…:：\-—_~]*(?:NT\s?\$?|\$|＄)?\s?(\d{2,3})\s?(?:元|\$)?$/u;
@@ -37,7 +37,7 @@ export function pairs(words: Word[]): [string, number[]][] {
   const out: [string, number[]][] = [];
   const mid = (b: Box) => (b.x0 + b.x1) / 2;
   for (const b of boxes) {
-    if (b.price !== undefined || b.sure < 0.88 || !/\p{Script=Han}{2}/u.test(b.t)) continue;
+    if (b.price !== undefined || b.sure < 0.92 || !/\p{Script=Han}{2}/u.test(b.t)) continue;
     const own = TAIL.exec(b.t);
     if (own) {
       if (b.sure >= 0.93 && !/[-+*/xX×]\s*\d+$/.test(b.t)) out.push([own[1], [+own[2]]]);

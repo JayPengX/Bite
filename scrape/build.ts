@@ -154,7 +154,8 @@ export const readMenus = (f = 'data/menus.ndjson.gz'): Kept[] =>
 
 function main() {
   const geo = JSON.parse(readFileSync('.cache/geo.json', 'utf8'));
-  const on = new Set(SOURCES.map(s => s.id));
+  // Google Maps has no menus: scrape/said.ts reads that one.
+  const on = new Set(SOURCES.map(s => s.id).filter(id => id !== 'gmaps'));
   const last = readMenus().filter(s => on.has(s.src) && !OFF.has(s.id));
   const read = new Map<string, Shop | null>();
   for (const src of on) {

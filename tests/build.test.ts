@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { dishesOf, looksRight, merge, partOfDay, shopFrom } from '../scrape/build.ts';
 import { board, type Word } from '../scrape/board.ts';
-import { mealsOf, onSign, paidFor, plated } from '../scrape/said.ts';
+import { mealsOf, onSign, paidFor, plainly, plated } from '../scrape/said.ts';
 import type { Dish, Shop } from '../src/core/types.ts';
 
 const d = (n: string, p: number): Dish => ({ n, p, s: 'rice', t: 0 });
@@ -81,6 +81,14 @@ test('a photographed menu: a price goes with the dish on its own line', () => {
   assert.deepEqual(board([w(10, 0, 100, '蝦仁炒飯'), w(300, 0, 40, '90', 0.8)]), []);
   assert.deepEqual(board([w(10, 0, 100, '蝦仁炒飯'), w(130, 0, 100, '加蛋'), w(300, 0, 40, '10')]), []);
   assert.deepEqual(board([w(10, 0, 100, '蝦仁炒飯'), w(300, 0, 40, '90'), w(10, 90, 100, '蝦仁炒飯'), w(300, 90, 40, '110')]), []);
+});
+
+test('a dish keeps its own name', () => {
+  assert.equal(plainly('客家小炒'), '客家小炒');
+  assert.equal(plainly('一碗牛肉麵'), '牛肉麵');
+  assert.equal(plainly('滷肉飯小碗'), '滷肉飯');
+  assert.equal(plainly('大腸麵線'), '大腸麵線');
+  assert.equal(plainly('魯肉飯(大)'), '滷肉飯');
 });
 
 test('what a place without a menu serves: reviews, captions, its sign, its kind', () => {

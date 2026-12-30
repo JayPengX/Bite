@@ -24,10 +24,18 @@ export interface Place { c: string; n: string; at: [number, number]; on: string;
 // A word that fits a hundred different plates, or that people say of any place.
 const VAGUE = /^(?:豆漿|早餐|素食|蔬食|麵食|海鮮|香腸|細麵|粗麵|泡麵|雞湯|沙朗|戰斧|菲力|肋眼|牛小排|羊肉|炸物|手卷|生魚片|烤餅|熱狗|饅頭|沙拉|炒蛋|麵糊|餐盒|鍋物|冬粉|白粥|虱目魚|甜不辣|地瓜球|春捲|燒賣|車輪餅|蘿蔔糕|厚片|鴨肉|土雞|香辣麵|咖哩|豬腳|吐司)$/;
 
+/** The dish alone: no bowl size, no 'one bowl of', one spelling. */
+export const plainly = (n: string) => n
+  .replace(/^(?:一?[碗份盤個]|一[客盒]|[大小中]碗的?|外帶|內用|現[點煮炒做烤]|手工製作|經典傳統|傳統經典)(?=\p{Script=Han}{3})/u, '')
+  .replace(/\s*[(（][大中小碗]?[)）]$|(?<=\p{Script=Han}{3})(?:[大中小]碗|[一1]?[碗份]|\s*附湯|一律|套餐|[大小]的)$|\s[大中小]$/u, '')
+  .replace(/魯肉(?=飯|便當)/, '滷肉').replace(/肉臊/, '肉燥').trim();
+/** Words around a dish, not in its name. */
+const TALK = /一律|正常|味道|[一兩二三]?[個]便當|早餐店|餐廳|門麵|一碗|白飯|外送|外帶|盒裝|指南|內[餡陷]|販售|木桶|熱騰騰|原本|想說|當時|還[敢賣]|今天|自帶|這樣|大推|雖|但|為|買|塊$|刀$|條子$|食用|方式|排餐$|飯友|團圓飯|便當盒|麵糊|飯欄|^(?:定食|王子麵|科學麵|招牌[飯麵]|綜合[飯麵]|米飯|飯類|麵類|大碗麵|小碗麵|西餐|煎飯|飯麵|炒飯麵)$/;
+
 /** A word from reviews, if it is the name of a meal. */
 export function mealWord(w: string): Style | null {
   const n = tidy(w);
-  if (n.length > 9 || VAGUE.test(n) || !/^\p{Script=Han}+$/u.test(n)) return null;
+  if (n.length > 9 || VAGUE.test(n) || TALK.test(n) || !/^\p{Script=Han}+$/u.test(n)) return null;
   const known = STYLE_OF.get(n);
   if (known) return known;
   const r = readDish(n, '主餐', 120);
@@ -39,7 +47,7 @@ const SIGN = [...STYLE_OF.keys()].filter(n => !/^(?:炒蛋|麵食|細麵|粗麵|
   .sort((a, b) => b.length - a.length);
 /** The dishes a shop's own name says it makes. */
 export function onSign(name: string): Named[] {
-  let left = tidy(name).replace(/魯肉飯/g, '滷肉飯').replace(/(?:沒有|不|未|無)(?:賣|供應|提供)[^)）】]*/g, '');
+  let left = tidy(name).replace(/魯肉飯/g, '滷肉飯').replace(/鷄/g, '雞').replace(/飯包/g, '便當').replace(/(?:沒有|不|未|無)(?:賣|供應|提供)[^)）】]*/g, '');
   const out: Named[] = [];
   for (const n of SIGN) {
     const at = left.indexOf(n);
@@ -48,7 +56,7 @@ export function onSign(name: string): Named[] {
     const s = STYLE_OF.get(n) ?? readDish(n, '主餐', 120).style;
     if (s && n !== '韓式料理') out.push({ n, s, v: 0 });
   }
-  if (!out.length) for (const [re, n, s] of [[/鍋燒/, '鍋燒麵', 'noodle'], [/[碳炭]烤|串烤/, '燒烤', 'japanese'], [/麵(?:館|店|攤|食館|屋)|拌麵|麵$/, '麵', 'noodle'], [/熱炒|快炒/, '熱炒', 'rice'], [/素食|蔬食/, '素食', 'light']] as [RegExp, string, Style][])
+  if (!out.length) for (const [re, n, s] of [[/鍋燒/, '鍋燒麵', 'noodle'], [/[碳炭]烤|串烤/, '燒烤', 'japanese'], [/麵(?:館|店|攤|食館|屋)|拌麵|麵$/, '麵', 'noodle'], [/熱炒|快炒/, '熱炒', 'rice'], [/素食|蔬食/, '素食', 'light'], [/麻辣/, '麻辣鍋', 'hotpot'], [/涮涮/, '涮涮鍋', 'hotpot'], [/[鍋火]鍋|鍋物|個人鍋|鍋$/, '火鍋', 'hotpot'], [/羹/, '羹', 'soup'], [/烤魚/, '烤魚', 'rice'], [/麵[舖鋪坊莊王]|製麵/, '麵', 'noodle'], [/居酒屋|串/, '居酒屋料理', 'japanese'], [/海產|海鮮/, '海鮮料理', 'rice'], [/越南|越式|台越/, '越南料理', 'noodle'], [/泰式|泰食|泰國/, '泰國料理', 'rice'], [/川菜|四川/, '川菜', 'rice'], [/台菜|臺菜|合菜/, '台菜', 'rice'], [/義式|歐風|歐陸/, '義大利料理', 'western'], [/韓式|韓國/, '韓國料理', 'rice'], [/客家/, '客家菜', 'rice'], [/港式|茶餐廳/, '港式料理', 'rice'], [/早餐|早點|晨食/, '早餐', 'breakfast'], [/早午餐|brunch/i, '早午餐', 'western'], [/簡餐|快餐/, '簡餐', 'rice']] as [RegExp, string, Style][])
     if (re.test(left)) { out.push({ n, s, v: 0 }); break; }
   return out.slice(0, 4);
 }
@@ -92,7 +100,7 @@ export function plated(plates: string[], shop: string): Named[] {
   for (const c of plates) {
     const all = taiwanese(tidy(c)), rest = all.replace(shop, '');
     const n = rest.length >= 4 ? rest : all;
-    if (n.length < 3 || n.length > 9 || !/^\p{Script=Han}+$/u.test(n) || /[與和及佐配附淋搭跟]|店|招牌|門口|用餐|料理|環境|製作|現場|美味|好吃|套餐|外觀|餐點|菜色|近照|特寫|排隊|攤|櫃|各式|多種|我|的/.test(n)) continue;
+    if (n.length < 3 || n.length > 9 || !/^\p{Script=Han}+$/u.test(n) || /[與和及佐配附淋搭跟]|店|招牌|門口|用餐|料理|環境|製作|現場|美味|好吃|套餐|外觀|餐點|菜色|近照|特寫|排隊|攤|櫃|各式|多種|我|的/.test(n) || TALK.test(n)) continue;
     const s = STYLE_OF.get(n) ?? (() => { const r = readDish(n, '主餐', 120); return r.kind === 'main' && r.name === n ? r.style : undefined; })();
     if (s && !VAGUE.test(n) && !out.has(n)) out.set(n, { n, s, v: -2 });
   }
@@ -107,7 +115,8 @@ export function mealsOf(name: string, seen: NonNullable<Read['seen']>, menu: Nam
   const more = [...said, ...plated(seen.plates ?? [], name).filter(x => !said.some(y => y.n === x.n))];
   // With a proper menu in hand, a bare word (炒飯) adds nothing to 蝦仁炒飯.
   const out = [...known, ...more.filter(x => !known.some(y => y.n.includes(x.n))), ...sign.filter(x => ![...known, ...more].some(y => y.n.includes(x.n)))];
-  const kept = out.filter((x, i) => out.findIndex(y => y.n === x.n) === i).slice(0, Math.max(8, Math.min(known.length + 3, 30)));
+  const tidyOut = out.flatMap(x => { const n = plainly(x.n); return n.length > 1 && !(x.v !== 0 && TALK.test(n)) ? [{ ...x, n }] : []; });
+  const kept = tidyOut.filter((x, i) => tidyOut.findIndex(y => y.n === x.n) === i).slice(0, Math.max(8, Math.min(known.length + 3, 30)));
   return kept.length ? kept : fromKind(seen.kinds);
 }
 
