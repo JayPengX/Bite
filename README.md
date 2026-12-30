@@ -41,6 +41,7 @@ being served (`npm run preview`), `node tools/flow.cjs` walks the whole app in a
 | `src/core/round.ts` | what fits, and which one is next |
 | `src/store.ts` | what the phone remembers |
 | `src/main.ts`, `src/ui/` | the screens |
+| `src/ui/dishes.ts` | the round table and a drawn dish for each kind of food |
 
 ## Rules
 

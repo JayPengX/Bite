@@ -108,12 +108,12 @@ const marks = [['臺北站', '臺北'], ['公館站', '臺北'], ['板橋站', '
     await shot(p, 'filters');
     await p.keyboard.press('Escape');
     await p.waitForSelector('dialog', { state: 'detached' });
-    for (let i = 0; i < 8; i++) { must(/\$200 以內/.test(await p.innerText('.said')), `over the budget: ${await p.innerText('.said')}`); await p.click('text=換一家'); }
+    for (let i = 0; i < 8; i++) { must(/\$200 以內/.test(await p.innerText('.facts')), `over the budget: ${await p.innerText('.facts')}`); await p.click('text=換一家'); }
     await p.goBack();
     await p.click('text=我的紀錄');
     await shot(p, 'record');
     const rows = await p.locator('.rows li').count();
-    await p.click('.rows .link >> nth=0');
+    await p.click('.rows button >> nth=0');
     must((await p.locator('.rows li').count()) === rows - 1, 'a row stayed');
     await p.click('text=全部清掉');
     const clear = await p.evaluate(() => JSON.parse(localStorage.getItem('bite.v2')));

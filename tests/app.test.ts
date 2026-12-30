@@ -4,7 +4,8 @@ import { inTaiwan, metres, tilesAround } from '../src/core/geo.ts';
 import { openAt, taiwan } from '../src/core/hours.ts';
 import { brand, calm, fits, fresh, nearest, openShops, pick, show, START, type Offer } from '../src/core/round.ts';
 import { search } from '../src/core/search.ts';
-import { NOODLE, RICE, type Group, type Shop } from '../src/core/types.ts';
+import { GROUPS, NOODLE, RICE, type Group, type Shop } from '../src/core/types.ts';
+import { DISHES, ROUND } from '../src/ui/dishes.ts';
 import { corrected, hidden, likes, read } from '../src/store.ts';
 
 const day = [1, 2, 3, 4, 5, 6, 7], HERE: [number, number] = [25.05, 121.52];
@@ -82,4 +83,10 @@ test('a place to start from, and only the areas round it', () => {
   assert.ok(tilesAround(HERE, 1000).length <= 4 && tilesAround([25.02, 121.52], 1000).length === 1);
   assert.ok(Math.abs(metres(HERE, [25.06, 121.52]) - 1106) < 5);
   assert.deepEqual([inTaiwan(HERE), inTaiwan([24.48, 118.09]), inTaiwan([35.6, 139.7])], [true, false, false]);
+});
+
+test('every kind of food has its dish, whole and drawn from nothing but shapes', () => {
+  assert.deepEqual(Object.keys(DISHES).sort(), Object.keys(GROUPS).sort());
+  for (const [g, art] of Object.entries(DISHES)) assert.ok(art.length > 200 && !/NaN|undefined|url|href|id=/.test(art), g);
+  assert.equal(new Set(ROUND).size, 8);
 });

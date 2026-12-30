@@ -6,6 +6,7 @@ import { search } from './core/search.ts';
 import { BREAKFAST, GROUPS, NOODLE, RICE, type Group, type Shop, type Spot } from './core/types.ts';
 import * as data from './data.ts';
 import { corrected, GOING, hidden, likes, load, save, type Book } from './store.ts';
+import { dish, table } from './ui/dishes.ts';
 import { h, icon } from './ui/dom.ts';
 import { aboutSheet, bookSheet, filterSheet, radius, togetherSheet, wantWords } from './ui/sheets.ts';
 
@@ -30,6 +31,10 @@ const today = () => taiwan().date;
 function screen(name: string, ...kids: Parameters<typeof h>[2][]) {
   app.replaceChildren(h(`main.${name}`, null, ...kids));
   window.scrollTo(0, 0);
+  // The strip under the status bar: the tablecloth at the start, else the page.
+  const start = app.querySelector('.start .table');
+  const page = (start ? getComputedStyle(start, '::before') : getComputedStyle(document.body)).backgroundColor;
+  document.querySelectorAll<HTMLMetaElement>('meta[name=theme-color]').forEach(m => (m.content = page));
 }
 
 // Start ─────────────────────────────────────────────────────────────────────
@@ -50,7 +55,8 @@ function start(trouble?: Trouble) {
     type: 'search', id: 'where', placeholder: '車站、地區、夜市', autocomplete: 'off', enterKeyHint: 'search',
     role: 'combobox', 'aria-expanded': 'false', 'aria-controls': 'found', 'aria-label': '找一個地方',
     oninput: () => void look(),
-    onfocus: () => void data.spots().catch(() => {}),
+    // Room for the places found, above the keyboard.
+    onfocus: () => { app.querySelector('.start')?.classList.add('finding'); void data.spots().catch(() => {}); },
     onkeydown: (e: KeyboardEvent) => {
       if (e.isComposing) return;
       if (e.key === 'Enter' || e.key === 'ArrowDown') {
@@ -81,12 +87,12 @@ function start(trouble?: Trouble) {
   const going = book.going && Date.now() - book.going.at < GOING ? book.going : undefined;
   screen(
     'start',
-    h('header', null, h('p.brand', null, 'Bite')),
+    h('header.table', null, h('p.brand', null, 'Bite'), table()),
     h('div.ask', null,
       h('h1', null, '今天吃什麼？'),
       h('p.lead', null, '不知道的話，幫你挑一家現在開著的店。'),
       trouble && h('div.notice', { role: 'alert' }, h('b', null, TROUBLE[trouble][0]), h('p', null, TROUBLE[trouble][1])),
-      going && !trouble && h('div.notice', null, h('b', null, `剛剛選了 ${going.shop.n}`), h('p', null, '到了卻沒開？馬上幫你換最近的一家。'), h('button.link', { type: 'button', onclick: () => void rescue(going.shop, going.type) }, '沒開，換一家')),
+      going && !trouble && h('div.notice.going', null, dish(going.shop.g), h('div', null, h('p', null, '剛剛選了'), h('b', null, going.shop.n)), h('button.soft', { type: 'button', onclick: () => void rescue(going.shop, going.type) }, '沒開，換一家')),
       spot,
       h('div.or', null, h('label', { htmlFor: 'where' }, '或找一個地方'), h('div.box', null, icon('find'), box), results)
     ),
@@ -104,6 +110,7 @@ function start(trouble?: Trouble) {
 function locate(button: HTMLButtonElement) {
   if (!navigator.geolocation) return start('nowhere');
   button.disabled = true;
+  app.querySelector('.table')?.classList.add('turning');
   button.querySelector('span')!.textContent = '正在找你的位置…';
   const mine = visit;
   navigator.geolocation.getCurrentPosition(
@@ -208,7 +215,7 @@ async function rescue(shut: Shop, type: number) {
 }
 
 function waiting() {
-  screen('meal', top(), h('div.slip.wait', { 'aria-busy': 'true' }, h('p.kind', null, '正在看附近哪些店開著…'), h('div.bone.a'), h('div.bone.b'), h('div.bone.c')));
+  screen('meal', top(), h('div.slip.wait', { 'aria-busy': 'true' }, h('div.table.turning', null, table()), h('p.finding', null, '正在看附近哪些店開著…')));
 }
 
 function top() {
@@ -260,8 +267,8 @@ const spend = ([lo, hi]: [number, number]) => (lo <= 1 ? `$${hi.toLocaleString('
 const onMap = (s: Shop) => `https://www.google.com/maps?cid=${[...s.id].reduce((n, x) => n * 36n + BigInt(parseInt(x, 36)), 0n)}`;
 const delivered = (s: Shop) => `https://www.google.com/search?q=${encodeURIComponent(`${s.n} Uber Eats foodpanda 外送`)}`;
 /** Streets are longer than the straight line, and people walk about 75 m a minute. */
-const walk = (m: number) => { const min = Math.max(1, Math.round((m * 1.3) / 75)); return min <= 30 ? `走路約 ${min} 分鐘` : ''; };
-const openWords = (o: Offer) => (o.open.state !== 'open' ? '' : o.open.left <= 60 ? `再 ${o.open.left} 分鐘打烊` : o.open.left >= 1435 ? '全天營業' : `營業到 ${o.open.until}`);
+const walk = (m: number) => { const min = Math.max(1, Math.round((m * 1.3) / 75)); return min <= 30 ? min : 0; };
+const openWords = (o: Offer): [string, string] => (o.open.state !== 'open' ? ['', ''] : o.open.left <= 60 ? ['快打烊了', `剩 ${o.open.left} 分鐘`] : o.open.left >= 1435 ? ['營業', '24 小時'] : ['營業到', o.open.until]);
 
 // A long name breaks between words, never inside one.
 const words = 'Segmenter' in Intl ? new Intl.Segmenter('zh-TW', { granularity: 'word' }) : null;
@@ -288,19 +295,22 @@ function result(o: Offer, note: string) {
     ...(mood.type ? [[`這家沒賣${mood.type === BREAKFAST ? '早餐' : mood.type === RICE ? '飯' : '麵'}`, () => { book.not[s.id] = (book.not[s.id] ?? 0) | mood.type; }] as [string, () => void]] : []),
     ['不要再推薦', () => { book.off[s.id] = { n: s.n, on: today(), why: 'never' }; }]
   ];
-  const slip = h('article.slip', { 'aria-label': '這一家' },
+  const fact = (label: string, value: string, more = '', cls = '') => value && h(`div${cls}`, null, h('dt', null, label), h('dd', null, h('b', null, value), more && h('span', null, more)));
+  const feet = walk(o.away), soon = o.open.state === 'open' && o.open.left <= 60;
+  const slip = h(`article.slip.of-${s.g}`, { 'aria-label': '這一家' },
     h('div.said', null,
+      h('div.art', null, dish(s.g)),
       h('p.kind', null, GROUPS[s.g]),
-      h(`h1.name.${size}`, { tabIndex: -1 }, ...byWord(s.n)),
-      s.r && h('p.spend', null, h('span', null, '每人約'), h('b', null, spend(s.r)))),
-    h('hr'),
+      h(`h1.name.${size}`, { tabIndex: -1 }, ...byWord(s.n))),
     h('div.shop', null,
-      h('p', null, h('b', null, `直線 ${far(o.away)}`), h('span', null, walk(o.away))),
-      h('p', { className: o.open.state === 'open' && o.open.left <= 60 ? 'soon' : '' }, openWords(o)),
-      s.k.length > 0 && h('p.known', null, h('span', null, '評論常提到'), s.k.join('、'))),
-    h('div.links', null,
-      h('a', { href: onMap(s), target: '_blank', rel: 'noopener noreferrer' }, icon('out'), '看菜單'),
-      h('a', { href: delivered(s), target: '_blank', rel: 'noopener noreferrer' }, icon('find'), '查外送')));
+      h('dl.facts', null,
+        feet ? fact('走路約', `${feet} 分鐘`, `直線 ${far(o.away)}`) : fact('直線', far(o.away)),
+        s.r && fact('每人約', spend(s.r)),
+        fact(...openWords(o), '', soon ? '.soon' : '')),
+      s.k.length > 0 && h('p.known', null, h('span', null, '評論常提到'), s.k.join('、')),
+      h('div.links', null,
+        h('a', { href: onMap(s), target: '_blank', rel: 'noopener noreferrer' }, icon('out'), '看菜單'),
+        h('a', { href: delivered(s), target: '_blank', rel: 'noopener noreferrer' }, icon('find'), '查外送'))));
   const reasons = h('section.why', { 'aria-label': '換一家，順便說為什麼' }, h('p', null, note), h('div', null, why.map(([label, f]) => h('button', { type: 'button', onclick: not(f) }, label))));
   const act = h('div.act', null,
     h('button.quiet', { type: 'button', onclick: () => take(o, slip, reasons, act) }, '就吃這家'),
@@ -347,7 +357,7 @@ function nothing() {
   if (book.want.budget !== null) add('不限預算', { ...book.want, budget: null }, mood);
   if (!ways.length) add('全部重來', { ...book.want, budget: null }, calm());
   screen('meal', top(), steer(),
-    h('div.empty', { role: 'status' }, h('h1', null, ways.length ? '沒有符合的店' : '附近的店都休息了'),
+    h('div.empty', { role: 'status' }, dish('other'), h('h1', null, ways.length ? '沒有符合的店' : '附近的店都休息了'),
       h('p', null, ways.length ? `${radius(ready)}內現在開著的，都不符合。放寬一樣試試：` : `${radius(ready)}內，沒有 Bite 知道、現在還開著的店。晚點再試，或換個地方。`),
       h('div.ways', null, ways.map(([label, n, f]) => h('button', { type: 'button', onclick: f }, h('b', null, label), h('span', null, `${n.toLocaleString('en-US')} 家`))))));
   live.textContent = '沒有符合的店';
