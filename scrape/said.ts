@@ -81,13 +81,17 @@ export const fromKind = (kinds: string[]): Named[] => {
 /** Prices older than this say little about today's. */
 const FRESH_MONTHS = 24;
 const months = (on: string, today: string) => (+today.slice(0, 4) - +on.slice(0, 4)) * 12 + +today.slice(5, 7) - +on.slice(5, 7);
-const LEAD = /^(?:[顆粒碗份個](?=\p{Script=Han}{2})|.*(?:點了?|吃了?|喝|[一兩二三]?[碗份盤個客]|的|是|買|叫了?|還有|以及|另外|單點|推薦|選擇?了?|來|這道|只要|才|賣|價格|價位|元|塊|和|跟|與|及|、)(?=\p{Script=Han}{3}))/u;
+const LEAD = /^(?:[顆粒碗份個](?=\p{Script=Han}{2})|.*(?:點了?|吃了?|喝|[一兩二三]?[碗份盤個客]|的|是|買|叫了?|還有|以及|另外|單點|推薦|選擇?了?|來|這道|只要|才|賣|價格|價位|元|塊|和(?![風牛])|跟|與|及|、)(?=\p{Script=Han}{3}))/u;
+// 檸檬雞排已漲到 95, 刀削麵一碗也只要 90: the words between a dish and its price.
+const TAIL = /(?:[已也就都還竟居然現在目前只才僅要賣漲到價格位是為大約]+|[一1](?:碗|份|盤|個|客|盒)|[單每]?[點碗份盤]價?|售價|定價|單價|原價|內用|外帶)+$/u;
 export function paidFor(paid: [string, number, string][], today: string): Named[] {
   const by = new Map<string, Named | null>();
   for (const [raw, p, on] of paid) {
     if (!on || months(on, today) > FRESH_MONTHS || p < 25 || p > 1500) continue;
-    const r = readDish(taiwanese(raw).replace(LEAD, ''), '主餐', Math.max(p, 45));
-    if (r.kind !== 'main' || r.style === 'set' || r.name.length < 3 || r.name.length > 9 || VAGUE.test(r.name) || /每|共|加|元|塊|價|吃|點|只|才|要|有|是|了|人|都|我|從|由|漲|降|年|一樣|評論|限定|外送|[一二兩三四五六]組|小時|分鐘/.test(r.name)) continue;
+    // Not a dish's own price: an extra, a discount, or two of them together.
+    if (/加[購點價]|再加|升級|折扣|優惠|特價|花費|總共|一共|合計|[兩二三四五六七八九十2-9][個碗份盤客顆片]/.test(raw)) continue;
+    const r = readDish(taiwanese(raw).replace(TAIL, '').replace(/[大中小](?:碗|份)?的?$/, '').replace(LEAD, '').replace(/^(?:內用|外帶|[一1][碗份盤個客]|菜單上?|和(?=[蛋麵飯]))/, ''), '主餐', Math.max(p, 45));
+    if (r.kind !== 'main' || r.style === 'set' || r.name.length < 3 || r.name.length > 9 || VAGUE.test(r.name) || /每|共|加|元|塊|價|吃|點|只|才|要|有|是|了|人|都|我|從|由|漲|降|年|一樣|評論|限定|外送|[一二兩三四五六]組|小時|分鐘|這|那|不|最|跟|少|小小|型|[一兩二三四五六]?[個盒袋包](?!子|種)|路邊|今|現場|店|年前|前|後|第|次|以為|普通|便宜|貴|大概|左右|平日|假日|晚|中午|早上|自己|朋友|小孩|老闆|份量|內容|菜色|主菜|配菜|隨便|然|卻|但|而|因|所以|如|若|可|會|能|想|看|去|來|沒|無(?!骨|刺)|超|很|太|真|好|大清|共|雖|寫|菜單|說|收銀|餐$|套餐/.test(r.name)) continue;
     const was = by.get(r.name);
     if (was === undefined || (was && on > was.on!)) by.set(r.name, { n: r.name, s: r.style!, v: -4, p, on });
     else if (was && was.on === on && was.p !== p) by.set(r.name, null);
