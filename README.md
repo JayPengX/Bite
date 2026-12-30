@@ -32,7 +32,8 @@ npm run dev
 With a build being served (`npm run build && npm run preview`):
 `node tools/flow.cjs` walks the app at twelve landmarks and watches every
 request; `node tools/audit.cjs 100` opens the real page behind 100 random dishes;
-`node tools/coverage.ts` searches Google at random spots and counts how much of it Bite has.
+`node tools/coverage.ts` searches Google at random spots and counts, county by county,
+how much of it Bite has (it needs the crawl's `.cache/`).
 
 ## How it fits together
 

@@ -13,5 +13,5 @@
     "erasableSyntaxOnly": true,
     "skipLibCheck": true
   },
-  "include": ["src", "scrape", "tests"]
+  "include": ["src", "scrape", "tests", "tools/*.ts"]
 }

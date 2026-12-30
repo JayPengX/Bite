@@ -18,7 +18,11 @@ const cell = (a: number, b: number) => `${Math.round(a * 400)}_${Math.round(b * 
 const shops = new Map<string, [string, number, number][]>();
 for (const f of readdirSync('public/data/t')) for (const s of json(`public/data/t/${f}`).shops) shops.set(cell(s.at[0], s.at[1]), [...(shops.get(cell(s.at[0], s.at[1])) ?? []), [s.n, ...s.at] as [string, number, number]]);
 
-const seen = new Map<string, { name: string; reviews: number; how: 'menu' | 'dish' | 'name' | null }>();
+// The county of the nearest place to start from.
+const spots: { a: string; at: [number, number] }[] = json('public/data/spots.json');
+const county = (a: number, b: number) => spots.reduce((x, s) => { const d = Math.hypot(s.at[0] - a, (s.at[1] - b) * 0.91); return d < x.d ? { d, a: s.a.slice(0, 3) } : x; }, { d: 9, a: '?' }).a;
+
+const seen = new Map<string, { in: string; name: string; reviews: number; how: 'menu' | 'dish' | 'name' | null }>();
 const h = httpFor({ hosts: gmaps.hosts, gapMs: 50, lanes: 8 });
 let asked = 0;
 await Promise.all(Array.from({ length: 8 }, async () => {
@@ -31,11 +35,14 @@ await Promise.all(Array.from({ length: 8 }, async () => {
       if (!servesMeals(kinds) || !(lat > 21.8 && lat < 26.5) || seen.has(o[10])) continue;
       const own = [-1, 0, 1].some(i => [-1, 0, 1].some(j => (shops.get(cell(lat + i / 400, lng + j / 400)) ?? []).some(s => sameName(s[0], o[11]))));
       const dish = known.get(BigInt(o[10].split(':')[1]).toString(36));
-      seen.set(o[10], { name: o[11], reviews: o[4]?.[8] ?? 0, how: own ? 'menu' : dish ? 'dish' : dish === false ? 'name' : null });
+      seen.set(o[10], { in: county(lat, lng), name: o[11], reviews: o[4]?.[8] ?? 0, how: own ? 'menu' : dish ? 'dish' : dish === false ? 'name' : null });
     }
   }
 }));
 const all = [...seen.values()], n = (how: string | null) => all.filter(x => x.how === how).length;
 const pc = (k: number) => `${((100 * k) / all.length).toFixed(1)}%`;
 console.log(`${count} searches, ${all.length} places to eat shown: ${pc(all.length - n(null))} in Bite (${pc(n('menu'))} with a full menu, ${pc(n('dish'))} with a dish, ${pc(n('name'))} by name only), ${pc(n(null))} missing`);
+const by = new Map<string, typeof all>();
+for (const x of all) by.set(x.in, [...(by.get(x.in) ?? []), x]);
+for (const [c, l] of [...by].sort((a, b) => b[1].length - a[1].length)) console.log(`${c} ${((100 * l.filter(x => x.how).length) / l.length).toFixed(1)}% of ${l.length}`);
 console.log('missing, some:', all.filter(x => !x.how).slice(0, 25).map(x => `${x.name} (${x.reviews})`).join(' · '));
