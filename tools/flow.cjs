@@ -1,109 +1,159 @@
-// node tools/flow.cjs [address]: the whole app in a real browser, at twelve
-// public landmarks, watching every request it makes. Needs `npm run build`
-// and `npm run preview` first.
+// node tools/flow.cjs [address] [folder for screenshots]: the whole app in a real
+// browser, at twelve public landmarks, watching every request it makes.
+// Needs `npm run build` and `npm run preview` first. The clock is set to noon.
 const { readFileSync } = require('node:fs');
 const { chromium } = require('playwright');
-const wrong = [];
-const HOME = process.argv[2] || 'http://localhost:4173/';
-const spots = JSON.parse(readFileSync('public/data/spots.json', 'utf8'));
+const HOME = process.argv[2] || 'http://localhost:4173/', SHOTS = process.argv[3];
+const wrong = [], must = (ok, what) => ok || wrong.push(what);
+const spots = JSON.parse(readFileSync('data/spots.json', 'utf8'));
 const marks = [['臺北站', '臺北'], ['公館站', '臺北'], ['板橋站', '新北'], ['桃園站', '桃園'], ['新竹站', '新竹市'], ['臺中站', '臺中'], ['彰化站', '彰化'], ['嘉義站', '嘉義'], ['臺南站', '臺南'],
   ['美麗島站', '高雄'], ['花蓮站', '花蓮'], ['市政府站', '臺中']].map(([n, a]) => spots.find(s => s.n === n && s.a.startsWith(a)) ?? wrong.push(`no spot ${n}`)).filter(m => m.n);
-const must = (ok, what) => ok || wrong.push(what);
 
 (async () => {
   const b = await chromium.launch();
-  const open = async (o = {}) => {
+  const open = async ({ time = '2027-01-06T12:00:00+08:00', ...o } = {}) => {
     const c = await b.newContext({ viewport: { width: 390, height: 844 }, locale: 'zh-TW', timezoneId: 'Asia/Taipei', ...o });
     const p = await c.newPage();
-    p.setDefaultTimeout(6000);
+    await p.clock.install({ time: new Date(time) });
+    p.setDefaultTimeout(8000);
     p.asked = [];
-    p.on('request', r => p.asked.push({ url: r.url(), body: r.postData() }));
+    p.on('request', r => p.asked.push(r.url() + (r.postData() ?? '')));
     p.on('pageerror', e => wrong.push(`error: ${e.message}`));
     p.on('console', m => m.type() === 'error' && !/ERR_INTERNET_DISCONNECTED|Failed to load resource/.test(m.text()) && wrong.push(`console: ${m.text()}`));
     await p.goto(HOME);
     return p;
   };
-  const hero = p => p.innerText('.dish');
+  const at = m => ({ geolocation: { latitude: m.at[0], longitude: m.at[1], accuracy: 20 }, permissions: ['geolocation'] });
+  const name = p => p.innerText('.name'), kind = p => p.innerText('.kind');
+  const away = async p => { const t = await p.innerText('.shop'); const m = /直線 ([\d.]+) (公尺|公里)/.exec(t); return +m[1] * (m[2] === '公里' ? 1000 : 1); };
+  const shot = async (p, n) => SHOTS && (await p.waitForTimeout(350), p.screenshot({ path: `${SHOTS}/${n}.png` }));
+  const tap = (p, t) => p.click(`.why button:has-text("${t}")`);
 
-  // Twelve places, by location. No request may hold the spot, and rerolls ask for nothing.
-  await Promise.all([0, 1, 2, 3].map(async lane => {
-    for (const m of marks.filter((_, i) => i % 4 === lane)) {
-      const [latitude, longitude] = m.at;
-      const p = await open({ geolocation: { latitude, longitude, accuracy: 20 }, permissions: ['geolocation'] });
+  // By location: rerolls ask for nothing and never repeat, and the spot goes nowhere.
+  const lane = async i => {
+    for (const m of marks.filter((_, k) => k % 4 === i)) {
+      const p = await open(at(m)), got = [];
       await p.click('text=用我的位置');
-      await p.waitForSelector('.dish, .empty');
-      const digits = m.at.map(x => String(x).slice(0, 6));
-      const got = [];
-      if (await p.$('.dish')) {
-        got.push(await hero(p));
-        await p.waitForTimeout(300);
-        const before = p.asked.length;
-        for (let i = 0; i < 9; i++) { await p.click('text=換一道'); got.push(await hero(p)); }
-        must(p.asked.length === before, `${m.n}: a reroll asked for ${p.asked.slice(before).map(r => r.url)}`);
-        must(new Set(got).size === got.length, `${m.n}: the same dish twice`);
-      } else wrong.push(`${m.n}: no dish`);
-      for (const r of p.asked) {
-        must(new URL(r.url).origin === new URL(HOME).origin, `${m.n}: asked ${r.url}`);
-        must(!digits.some(d => (r.url + (r.body ?? '')).includes(d)), `${m.n}: the spot is in ${r.url}`);
-      }
+      await p.waitForSelector('.name');
+      got.push(await name(p));
+      const before = p.asked.length;
+      for (let k = 0; k < 9; k++) { await p.click('text=換一家'); got.push(await name(p)); }
+      must(p.asked.length === before, `${m.n}: a reroll asked for ${p.asked.slice(before)}`);
+      must(new Set(got).size === got.length, `${m.n}: the same shop twice`);
+      const digits = m.at.map(v => String(v).slice(0, 6));
       const kept = await p.evaluate(() => JSON.stringify([localStorage, sessionStorage, location.href, history.state, document.cookie]));
-      must(!digits.some(d => kept.includes(d)), `${m.n}: the spot is stored`);
-      console.log(`${m.n}: ${got.join(' · ')}   (${p.asked.length} requests)`);
+      for (const r of [...p.asked, kept]) must(!digits.some(d => r.includes(d)), `${m.n}: the spot is in ${r}`);
+      must(p.asked.every(r => r.startsWith(new URL(HOME).origin)), `${m.n}: asked another site`);
+      console.log(`${m.n}: ${got.join(' · ')}`);
       await p.context().close();
     }
-  }));
+  };
 
-  // Refused location, then a search.
-  let p = await open({ permissions: [] });
-  await p.click('text=用我的位置');
-  await p.waitForTimeout(400);
-  console.log('refused:', (await p.innerText('body')).replace(/\s+/g, ' ').slice(0, 160));
-  await p.fill('#where', '臺北車站');
-  await p.waitForSelector('.found button');
-  await p.keyboard.press('Enter');
-  await p.waitForSelector('.dish');
-
-  // A budget holds for every dish after it, and is kept.
-  await p.click('.tune');
-  await p.check('#budget1');
-  await p.keyboard.press('Escape');
-  await p.waitForSelector('dialog', { state: 'detached' });
-  for (let i = 0; i < 12; i++) {
-    // A guess is a range: its top has to fit.
-    const price = Math.max(0, ...((await p.innerText('.price')).replace(/,/g, '').match(/\d+/g) ?? []).map(Number));
-    must(price > 0 && price <= 80, `over the budget: ${price}`);
-    await p.click('text=換一道');
-  }
-  // Asking for the same place again keeps the budget; back leads to the start.
-  await p.goBack();
-  await p.waitForSelector('#where');
-  await p.fill('#where', '板橋');
-  await p.click('.found button');
-  await p.waitForSelector('.dish');
-  await p.click('text=就吃這個');
-  await p.waitForSelector('.stamp');
-  const map = await p.getAttribute('.act a.main', 'href').catch(() => null);
-  must(map && /^https:\/\/(www\.google\.com|maps\.)/.test(map), `directions: ${map}`);
-  await p.reload();
-  must(/80/.test(await p.evaluate(() => localStorage.getItem('bite.v1'))), 'the budget was not kept');
-  await p.waitForTimeout(800);
-  await p.context().setOffline(true);
-  await p.reload();
-  console.log('offline:', (await p.innerText('body')).replace(/\s+/g, ' ').slice(0, 160));
-  await p.waitForSelector('#where', { timeout: 3000 }).catch(() => {});
-  await p.fill('#where', '臺北').catch(() => wrong.push('offline: no search box'));
-  await p.waitForTimeout(500);
-  console.log('offline search:', (await p.innerText('body')).replace(/\s+/g, ' ').slice(0, 200));
-  await p.context().close();
-
-  // In the sea off Taiwan, and abroad.
-  for (const [name, latitude, longitude] of [['mountain', 23.47, 120.957], ['abroad', 35.68, 139.76]]) {
-    p = await open({ geolocation: { latitude, longitude }, permissions: ['geolocation'] });
+  // Each reason, from the search box on.
+  const reasons = async () => {
+    const p = await open({ permissions: [] });
     await p.click('text=用我的位置');
-    await p.waitForTimeout(2500);
-    console.log(`${name}:`, (await p.innerText('body')).replace(/\s+/g, ' ').slice(0, 220));
+    await p.waitForSelector('.notice');
+    await shot(p, 'denied');
+    await p.fill('#where', '臺中車站');
+    await p.waitForSelector('.found button');
+    await p.keyboard.press('Enter');
+    await p.waitForSelector('.name');
+    await shot(p, 'shop');
+    for (let i = 0; i < 20 && (await away(p)) <= 300; i++) await p.click('text=換一家');
+    const was = await away(p);
+    await tap(p, '太遠');
+    for (let i = 0; i < 5; i++) { must((await away(p)) < was, `太遠, and then ${await away(p)} after ${was}`); await p.click('text=換一家'); }
+    await p.click('.out button');
+    for (let i = 0; i < 20 && (await kind(p)) === '餐廳'; i++) await p.click('text=換一家');
+    const no = await kind(p);
+    await tap(p, '不想吃');
+    for (let i = 0; i < 12; i++) { must((await kind(p)) !== no, `${no} again`); await p.click('text=換一家'); }
+    await shot(p, 'steered');
+    await p.click('.types button:has-text("麵")');
+    await tap(p, '這家沒賣麵');
+    const gone = await name(p);
+    await tap(p, '不要再推薦');
+    const eaten = await name(p);
+    await tap(p, '最近吃過');
+    const kept = await p.evaluate(() => JSON.parse(localStorage.getItem('bite.v2')));
+    must(Object.values(kept.off).some(o => o.n === gone && o.why === 'never') && kept.ate[0].n === eaten && Object.keys(kept.not).length === 1, `not kept: ${JSON.stringify(kept)}`);
+    // Chosen, then shut: the nearest, from that door, and the shut one is off the list.
+    const chosen = await name(p);
+    await p.click('text=就吃這家');
+    await p.waitForSelector('.stamp');
+    must(/^https:\/\/www\.google\.com\/maps\?cid=\d+$/.test(await p.getAttribute('.act a.main', 'href')), 'directions');
+    await shot(p, 'taken');
+    await p.reload();
+    await p.click('text=沒開，換一家');
+    await p.waitForSelector('.why');
+    must((await name(p)) !== chosen && (await away(p)) < 1000, `after a shut door: ${await name(p)}, ${await away(p)}`);
+    await shot(p, 'rescue');
+    const then = await p.evaluate(() => JSON.parse(localStorage.getItem('bite.v2')));
+    must(Object.values(then.off).some(o => o.n === chosen && o.why === 'shut') && !then.ate.some(a => a.n === chosen) && !then.going, 'the shut shop still counts as eaten');
+    // Round the table: what two crossed out stays out.
+    await p.click('text=一起選');
+    const first = await p.innerText('.cross label:nth-child(1)');
+    await p.check('.cross label:nth-child(1) input');
+    await shot(p, 'together');
+    await p.click('text=傳給下一位');
+    must(!(await p.innerText('.cross')).includes(first), 'the next person sees what the last crossed out');
+    const second = await p.innerText('.cross label:nth-child(1)');
+    await p.check('.cross label:nth-child(1) input');
+    await p.click('text=選好了');
+    for (let i = 0; i < 12; i++) { must(![first, second].includes(await kind(p)), `crossed out, and still ${await kind(p)}`); await p.click('text=換一家'); }
+    // The budget holds and is kept; back leads to the start.
+    await p.click('.pill');
+    await p.check('#budget1');
+    await shot(p, 'filters');
+    await p.keyboard.press('Escape');
+    await p.waitForSelector('dialog', { state: 'detached' });
+    for (let i = 0; i < 8; i++) { must(/\$200 以內/.test(await p.innerText('.said')), `over the budget: ${await p.innerText('.said')}`); await p.click('text=換一家'); }
+    await p.goBack();
+    await p.click('text=我的紀錄');
+    await shot(p, 'record');
+    const rows = await p.locator('.rows li').count();
+    await p.click('.rows .link >> nth=0');
+    must((await p.locator('.rows li').count()) === rows - 1, 'a row stayed');
+    await p.click('text=全部清掉');
+    const clear = await p.evaluate(() => JSON.parse(localStorage.getItem('bite.v2')));
+    must(clear.want.budget === 200 && !clear.ate.length && !Object.keys(clear.off).length, 'clearing');
+    await p.click('text=關於 Bite');
+    await p.waitForTimeout(300);
+    await shot(p, 'about');
+    await p.keyboard.press('Escape');
+    await p.context().setOffline(true);
+    await p.reload();
+    await p.fill('#where', '臺北');
+    await p.waitForSelector('.found .none');
     await p.context().close();
-  }
+  };
+
+  // Morning, night, a mountain, the sea, abroad.
+  const edges = async () => {
+    const town = marks[5];
+    let p = await open({ ...at(town), time: '2027-01-06T08:00:00+08:00' });
+    await p.click('text=用我的位置');
+    await p.click('.types button:has-text("早餐")');
+    await shot(p, 'morning');
+    must(await p.$('.name'), 'no breakfast');
+    await p.context().close();
+    p = await open({ ...at(town), time: '2027-01-06T19:00:00+08:00' });
+    await p.click('text=用我的位置');
+    await p.waitForSelector('.types');
+    must(!(await p.innerText('.types')).includes('早餐'), 'breakfast at night');
+    await p.context().close();
+    for (const [n, latitude, longitude, time] of [['town at 3 am', 23.9, 120.69, '2027-01-06T03:00:00+08:00'], ['mountain', 23.47, 120.957], ['abroad', 35.68, 139.76]]) {
+      p = await open({ geolocation: { latitude, longitude }, permissions: ['geolocation'], ...(time ? { time } : {}) });
+      await p.click('text=用我的位置');
+      await p.waitForSelector('.name, .empty, .notice');
+      console.log(`${n}:`, (await p.innerText('body')).replace(/\s+/g, ' ').slice(0, 170));
+      await shot(p, n.replaceAll(' ', '-'));
+      await p.context().close();
+    }
+  };
+  const run = (what, f) => f().catch(e => wrong.push(`${what}: ${e.message.split('\n').slice(0, 3).join(' ')}`));
+  await Promise.all([...[0, 1, 2, 3].map(i => run(`lane ${i}`, () => lane(i))), run('reasons', reasons), run('edges', edges)]);
   await b.close();
   console.log(wrong.length ? `WRONG\n- ${wrong.join('\n- ')}` : 'All as it should be');
   process.exit(wrong.length ? 1 : 0);

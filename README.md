@@ -1,81 +1,75 @@
 # Bite
 
-今天吃什麼？ Bite answers with one real dish from a restaurant near you in
-Taiwan: its name, its price, where it is, and where the price came from.
-Don't like it? 換一道.
+今天吃什麼？ When you don't know, Bite picks one place near you in Taiwan that is
+open now. Not that one? Say why, and the next pick changes to fit.
 
-- **Real dishes.** From restaurants' own ordering pages, chains' own sites, and,
-  for places with no menu online, what Google Maps shows: photographed menus and
-  the dishes and prices its reviews name. Each says where it came from and when.
-  Where nobody has given a price, Bite shows an estimate from the same dish near by,
-  always marked 估計.
-- **Your spot stays on your phone.** There is no server. The phone downloads
-  the menu files for the 5 km squares around you and does the rest itself.
-- **No account**, no ads, nothing to set up. It installs as an app and keeps
-  your filters on the phone.
-- **Two prices when both are known.** Where a shop lists its own delivery-app
-  price beside its shop price, Bite shows the difference.
+- **One answer, not a list.** 隨便, 飯, 麵, or 早餐・早午餐 in the morning.
+- **Turn it down with a reason.** 太遠, 太貴, 不想吃這種, 最近吃過. You find out
+  what you want by saying what you don't.
+- **沒開？** At a shut door, one tap gives the nearest open place, from that door.
+- **一起選.** Pass the phone round: each person crosses out what they don't want,
+  and Bite picks from what is left.
+- **It learns.** Kinds you say yes to come up a little more. Only on your phone.
+- **Your spot stays on your phone.** No server, no account, no ads.
+
+It doesn't know menus or dish prices: 看菜單 opens the shop on Google Maps, where
+they are. Someone who already knows what they want is better off there too.
 
 ## Run it
 
-Node 22 or newer, and Python 3.11 or newer for the maps.
+Node 22.18 or newer.
 
 ```sh
 npm ci
-pip install -r scrape/requirements.txt
-python scrape/overture.py && python scrape/places.py   # the map (~200 MB, once a month)
-node scrape/tiles.ts                                   # data/ → public/data/
+node scrape/tiles.ts    # data/ → public/data/, what the app downloads
 npm run dev
 ```
 
-`npm test` (no network), `npm run check` (types), `npm run build`.
-
-With a build being served (`npm run build && npm run preview`):
-`node tools/flow.cjs` walks the app at twelve landmarks and watches every
-request; `node tools/audit.cjs 100` opens the real page behind 100 random dishes;
-`node tools/coverage.ts` searches Google at random spots and counts, county by county,
-how much of it Bite has (it needs the crawl's `.cache/`).
+`npm test` (no network), `npm run check` (types), `npm run build`. With a build
+being served (`npm run preview`), `node tools/flow.cjs` walks the whole app in a browser.
 
 ## How it fits together
 
 | Where | What |
 | --- | --- |
-| `scrape/crawl.ts <source>` | reads every shop of one source into `.cache/` |
-| `scrape/sources/` | one small reader per platform, each with an off switch in `index.ts` |
-| `scrape/sweep.ts` | every place to eat on Google Maps, block by block, for `crawl.ts gmaps` to read |
-| `scrape/chains.ts` | the chains' prices → `data/chains.json` |
-| `scrape/overture.py`, `places.py`, `links.py` | the open map: places to start from, chains' branches, other restaurants |
-| `scrape/geocode.py` | a shop's address → a point |
-| `scrape/dish.ts` | what a menu line is: a meal, a side, a drink, goods |
-| `scrape/photos.py`, `board.ts` | the words on photographed menus, and which price goes with which dish |
-| `scrape/said.ts` | places without a menu → `data/places.ndjson.gz` |
-| `scrape/build.ts` | menus → `data/menus.ndjson.gz`, over the last good copy; snack prices → `data/snacks.ndjson.gz` |
-| `scrape/guess.ts` | a price range where none is known; run alone, it tests itself on real prices |
-| `scrape/tiles.ts` | the files the app downloads → `public/data/` (not in git) |
-| `src/core/` | filtering, picking, comparing, hours, search; no screen, no network |
+| `data/places.ndjson.gz` | every shop: name, place, hours, spend per person, what it sells |
+| `data/spots.json` | stations, districts and night markets to start from |
+| `scrape/refresh.ts` | asks Google Maps about every shop again |
+| `scrape/google.ts` | what is read from an answer, and nothing more |
+| `scrape/place.ts` | which shops count, what each sells and mainly is |
+| `scrape/tiles.ts` | the files the app downloads, by area |
+| `src/core/round.ts` | what fits, and which one is next |
+| `src/store.ts` | what the phone remembers |
 | `src/main.ts`, `src/ui/` | the screens |
 
-[`docs/SOURCES.md`](docs/SOURCES.md) lists every source tried and what it gave.
-[`docs/BRIEF.md`](docs/BRIEF.md) holds what Bite is for and its rules.
+## Rules
 
-## The weekly round
+- **Only shops that are surely there:** with opening hours, ten reviews or more,
+  and not marked closed. One that Google doesn't show two weeks running goes.
+- **Say only what is known.** The three types were checked against 6,000 shops
+  whose menus are known: about nine in ten picks sell what was asked for, and
+  most shops that sell it are found. Hotpot, Western, Japanese and single dishes
+  did far worse, so nobody can ask for them, only rule them out.
+- **The exact spot never leaves memory:** not in a request, an address, storage or a
+  log. The phone asks for squares of about 5 km. A shop just chosen is kept on
+  the phone for three hours, for 沒開.
+- **From Google, facts only:** never a review's words, a reviewer, a photo or a phone
+  number. The reader says who it is and stops when refused.
 
-`.github/workflows/menus.yml` reads everything again and keeps the result as
-the `menus` release. It runs every Tuesday morning, or by hand; the
-repository variable `MENUS` set to `off` stops it. A menu that shrinks by half or jumps in
-price is held until the next round says the same.
+## Every week
 
-`.github/workflows/deploy.yml` publishes to Cloudflare Pages, by hand only.
+`.github/workflows/refresh.yml` runs early every Tuesday in Taiwan and keeps the
+result as the `shops` release; Orbit-Core's `bite-site.yml` then publishes it at
+jaypengx.com/bite. The repository variable `REFRESH` set to `off` stops it.
 
 ## You run a restaurant?
 
-Wrong price, or don't want to be here?
+Something wrong, or don't want to be here?
 [Open an issue](https://github.com/JayPengX/Bite/issues/new) with the shop and
 branch, and it will be fixed or removed.
 
 ## Credits
 
-Places, house numbers and districts: [Overture Maps Foundation](https://overturemaps.org/)
-(CDLA Permissive 2.0 and others). Stations and districts include
+Shops from Google Maps. Stations and districts from
+[Overture Maps Foundation](https://overturemaps.org/), with
 [© OpenStreetMap contributors](https://www.openstreetmap.org/copyright) (ODbL).
-Names and prices belong to the restaurants that publish them.

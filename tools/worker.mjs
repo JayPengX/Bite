@@ -1,5 +1,5 @@
 // After the build: a service worker that keeps the app itself for offline, and
-// never a menu, so an old price can't come back as today's.
+// never the shops, so one long gone can't come back as open.
 import { createHash } from 'node:crypto';
 import { readFileSync, readdirSync, writeFileSync } from 'node:fs';
 

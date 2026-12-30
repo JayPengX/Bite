@@ -1,75 +1,38 @@
-import type { Style } from '../../scrape/dish.ts';
-export type { Style };
+/** What a shop mainly is: the word on its slip, and what 「不想吃這種」 rules out. */
+export const GROUPS = {
+  rice: '飯類', noodle: '麵食', breakfast: '早餐・早午餐', hotpot: '火鍋', grill: '燒烤', dumpling: '水餃湯包', japanese: '日式', korean: '韓式', southeast: '泰越南洋',
+  western: '西式', fried: '炸物', veg: '素食', taiwan: '台菜熱炒', snack: '小吃', other: '餐廳'
+} as const;
+export type Group = keyof typeof GROUPS;
 
-/** A dish as the area files hold it: name, price, style, tags, then what is special about it. */
-export interface Dish {
-  n: string;
-  p: number;
-  s: Style;
-  t: number;
-  /** The price is where it starts from (sizes, choices). */
-  f?: 1;
-  /** The same dish's price on the shop's own delivery-app list. */
-  d?: number;
-  /** From a map, not a menu; `p` is 0 when no price is known.
-   *
-   *  How many reviews name it; 0 on the shop's sign, -1 its kind of kitchen, -2 a
-   *  photo's caption. -3 a photographed menu and -4 a review's own words have a price. */
-  v?: number;
-  /** No price known: what it most likely costs, from the same dish at shops near by
-   *  (scrape/guess.ts). A guess, always shown as one, never as `p`. */
-  g?: [number, number];
-  /** The month its price was seen, when that is not the day the place was read. */
-  on?: string;
-  /** Served only at some of the shop's hours: which of its `w`. */
-  w?: number;
-}
+/** What a person can ask for. Only the ones reviews and signs tell apart well; bits, as a shop may sell several. */
+export const RICE = 1, NOODLE = 2, BREAKFAST = 4;
+
 export interface Hours { days: number[]; start: string; end: string }
 export interface Shop {
+  /** Google's own number for the place, in base 36. */
   id: string;
   n: string;
-  a?: string;
   at: [number, number];
-  /** The date its menu was read. */
-  on: string;
-  /** Which source: an ordering platform's id, or 'chain'. */
-  src: string;
-  /** Path after the source's own site. */
-  u?: string;
-  chain?: string;
-  h?: Hours[];
-  /** Serving times that parts of the menu keep to. */
-  w?: Hours[][];
-  /** Away until the end of this day. */
-  x?: string;
-  /** Eat in, take away, delivery: 1 yes, 0 no, missing = the source doesn't say. */
-  m?: { in?: 0 | 1; out?: 0 | 1; del?: 0 | 1 };
-  menu?: Dish[];
+  h: Hours[];
   /** What visitors say one person spends, from and to. */
   r?: [number, number];
-  /** Nobody said here: `r` is what they say at the same kind of shop near by. */
-  e?: 1;
+  /** RICE, NOODLE, BREAKFAST. */
+  t: number;
+  g: Group;
+  /** Foods its reviews keep naming. */
+  k: string[];
 }
-export interface ChainMenu {
-  id: string;
-  name: string;
-  kind: 'official' | 'listing';
-  via: string;
-  url: string;
-  menu: (Dish & { on: string; u?: string })[];
-}
-/** Places without a menu, packed: there are ten of them to every one with. */
+/** An area's shops, packed: hours, spends and foods are in tables, and each shop points at them. */
 export interface Tile {
-  shops: Shop[];
-  /** Dishes: name, style, tags. */
-  d?: [string, Style, number][];
-  h?: Hours[][];
-  on?: string[];
-  /** Guessed prices, from and to. */
-  g?: [number, number][];
-  /** Name, where, Google's number, day read, hours (-1: none), spend or 0, then dish, evidence, price
-   *  (0: none, negative: from that much) and in turn its month, or with no price -2 less its guess. */
-  p?: [string, number, number, string, number, number, [number, number, 1?] | 0, ...number[]][];
+  h: Hours[][];
+  r: [number, number][];
+  k: string[];
+  /** Name, where, number, hours, spend (-1: nobody said), types, group, then its foods. */
+  p: [string, number, number, string, number, number, number, Group, ...number[]][];
+}
+export function unpack(t: Tile): Shop[] {
+  return t.p.map(([n, lat, lng, id, h, r, types, g, ...k]) => ({ id, n, at: [lat, lng], h: t.h[h], ...(r >= 0 ? { r: t.r[r] } : {}), t: types, g, k: k.map(i => t.k[i]) }));
 }
 export interface Spot { n: string; a: string; at: [number, number]; k: string }
 

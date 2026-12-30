@@ -1,32 +1,31 @@
 import './ui/style.css';
-import { compare } from './core/compare.ts';
-import { fits, gather, loosen, type Offer, type Pool, type Want } from './core/filter.ts';
 import { far, inTaiwan, type LatLng } from './core/geo.ts';
 import { taiwan } from './core/hours.ts';
-import { fresh, pick, show, type Seen } from './core/pick.ts';
+import { calm, fits, fresh, nearest, openShops, pick, RADII, show, type Mood, type Offer, type Seen, type Want } from './core/round.ts';
 import { search } from './core/search.ts';
-import type { Spot } from './core/types.ts';
+import { BREAKFAST, GROUPS, NOODLE, RICE, type Group, type Shop, type Spot } from './core/types.ts';
 import * as data from './data.ts';
-import { lately, load, save, type Saved } from './store.ts';
+import { corrected, GOING, hidden, likes, load, save, type Book } from './store.ts';
 import { h, icon } from './ui/dom.ts';
-import { aboutSheet, filterSheet, mealsSheet, RADII, BUDGETS, wantWords } from './ui/sheets.ts';
+import { aboutSheet, bookSheet, filterSheet, radius, togetherSheet, wantWords } from './ui/sheets.ts';
 
 const app = document.getElementById('app')!;
-const saved: Saved = load();
+const book: Book = load();
 
 interface Here { name: string; at: LatLng; note?: string }
 type Trouble = 'denied' | 'nowhere' | 'abroad' | 'offline';
 
 let here: Here | null = null;
-let pool: Pool | null = null;
+let shops: Shop[] = [];
+let mood: Mood = calm();
 let seen: Seen = fresh();
 let now: Offer | null = null;
-let chosen = false;
 let ready = 0; // How far round the place is loaded, in metres.
 let visit = 0; // A slower answer for a place already left is dropped.
 
 const live = h('div.hush', { 'aria-live': 'polite' });
 document.body.append(live);
+const today = () => taiwan().date;
 
 function screen(name: string, ...kids: Parameters<typeof h>[2][]) {
   app.replaceChildren(h(`main.${name}`, null, ...kids));
@@ -38,12 +37,13 @@ function screen(name: string, ...kids: Parameters<typeof h>[2][]) {
 const TROUBLE: Record<Trouble, [string, string]> = {
   denied: ['沒有拿到位置', '你可以在瀏覽器設定裡打開定位，或直接在下面找一個地方。'],
   nowhere: ['定位沒有成功', '訊號可能不好。再試一次，或在下面找一個地方。'],
-  abroad: ['你好像不在台灣', 'Bite 目前只有台灣的菜單。想先看看，可以在下面找一個地方。'],
-  offline: ['現在連不上網路', '菜單要連線才讀得到。有網路後再試一次。']
+  abroad: ['你好像不在台灣', 'Bite 只有台灣的店。想先看看，可以在下面找一個地方。'],
+  offline: ['現在連不上網路', '店家資料要連線才讀得到。有網路後再試一次。']
 };
 
 function start(trouble?: Trouble) {
   visit++;
+  here = null;
   now = null;
   const results = h('ul.found', { role: 'listbox', id: 'found', 'aria-label': '找到的地方' });
   const box = h('input', {
@@ -78,34 +78,27 @@ function start(trouble?: Trouble) {
   }
 
   const spot = h('button.main', { type: 'button', onclick: () => void locate(spot as HTMLButtonElement) }, icon('here'), h('span', null, '用我的位置'));
+  const going = book.going && Date.now() - book.going.at < GOING ? book.going : undefined;
   screen(
     'start',
     h('header', null, h('p.brand', null, 'Bite')),
     h('div.ask', null,
       h('h1', null, '今天吃什麼？'),
-      h('p.lead', null, '從你附近真實的店，挑一道給你。'),
+      h('p.lead', null, '不知道的話，幫你挑一家現在開著的店。'),
       trouble && h('div.notice', { role: 'alert' }, h('b', null, TROUBLE[trouble][0]), h('p', null, TROUBLE[trouble][1])),
+      going && !trouble && h('div.notice', null, h('b', null, `剛剛選了 ${going.shop.n}`), h('p', null, '到了卻沒開？馬上幫你換最近的一家。'), h('button.link', { type: 'button', onclick: () => void rescue(going.shop, going.type) }, '沒開，換一家')),
       spot,
-      h('div.or', null, h('label', { htmlFor: 'where' }, '或找一個地方'), h('div.box', null, icon('find'), box), results),
+      h('div.or', null, h('label', { htmlFor: 'where' }, '或找一個地方'), h('div.box', null, icon('find'), box), results)
     ),
     h('footer', null,
       h('p', null, '你的確切位置只留在這支手機裡。'),
       h('nav', null,
-        h('button.link', { type: 'button', onclick: () => void aboutSheet() }, '關於資料'),
-        saved.meals.length > 0 && h('button.link', { type: 'button', onclick: () => meals() }, '吃過的')
+        h('button.link', { type: 'button', onclick: () => void aboutSheet() }, '關於 Bite'),
+        (book.ate.length > 0 || Object.keys(book.off).length > 0) && h('button.link', { type: 'button', onclick: () => bookSheet(book, () => save(book)) }, '我的紀錄')
       )
     )
   );
   if (trouble) live.textContent = TROUBLE[trouble][0];
-}
-
-function meals() {
-  mealsSheet(saved.meals, () => {
-    saved.meals = [];
-    save(saved);
-    seen.eaten = undefined;
-    if (!here) start();
-  });
 }
 
 function locate(button: HTMLButtonElement) {
@@ -127,248 +120,240 @@ function locate(button: HTMLButtonElement) {
 
 // A place ───────────────────────────────────────────────────────────────────
 
-async function go(to: Here) {
+/** Puts Bite at a place with its shops loaded; false when that failed or was overtaken. */
+async function arrive(to: Here): Promise<boolean> {
   const mine = ++visit;
   // The phone's back button leads to the start; the address never holds a place.
-  if (!here && !history.state?.meal) history.pushState({ meal: true }, '');
+  if (!history.state?.meal) history.pushState({ meal: true }, '');
   here = to;
-  pool = null;
   ready = 0;
+  seen = fresh();
   waiting();
+  return (await reach(Math.max(book.want.radius, 2000))) && mine === visit;
+}
+
+async function go(to: Here) {
+  mood = calm();
+  if (await arrive(to)) await next();
+}
+
+/** Loads the shops that far round; false when offline or overtaken. */
+async function reach(metres: number): Promise<boolean> {
+  if (ready >= metres) return true;
+  const mine = visit;
   try {
-    await reach(Math.max(saved.want.radius, 2000));
+    const got = await data.shopsAround(here!.at, metres);
+    if (mine !== visit) return false;
+    shops = got;
+    ready = metres;
+    return true;
   } catch {
-    if (mine === visit) { here = null; start('offline'); }
-    return;
+    if (mine === visit) start('offline');
+    return false;
   }
-  if (mine !== visit) return;
-  again();
-  next();
 }
 
-function leave() {
-  here = null;
-  start();
+/** The shops open now that are not hidden, by the clock as it is this minute. */
+function around(): Offer[] {
+  const off = hidden(book, today());
+  return openShops(shops.filter(s => !off.has(s.id)).map(s => corrected(book, s)), here!.at, ready);
 }
 
-async function reach(radius: number) {
-  if (!here || ready >= radius) return;
-  const at = here.at;
-  const [ix, menus, shops] = await Promise.all([data.index(), data.chains(), data.shopsAround(at, radius)]);
-  if (here?.at !== at) return;
-  pool = gather(shops, new Map(menus.map(c => [c.id, c])), new Map(ix.sources.map(s => [s.id, s.site])), at, radius);
-  ready = radius;
+const FEW = 5;
+/** What suits; from further out when too few do. */
+async function choices(): Promise<{ list: Offer[]; at: number } | null> {
+  for (const r of [book.want.radius, ...RADII.filter(r => r > book.want.radius)]) {
+    if (!(await reach(r))) return null;
+    const list = around().filter(o => fits(o, { ...book.want, radius: r }, mood));
+    if (list.length >= FEW || r === RADII.at(-1) || (mood.within !== undefined && r >= mood.within)) return { list, at: r };
+  }
+  return null;
 }
 
-/** A new round: nothing shown yet. */
-function again() {
-  seen = fresh(lately(saved.meals, taiwan().date));
-}
-
-function next() {
-  if (!pool) return;
-  chosen = false;
-  // Closing times move on while the page stays open.
-  pool.clock = taiwan();
-  const list = pool.offers.filter(o => fits(o, saved.want));
-  let o = pick(list, seen, pool.clock, saved.want.radius);
-  let round = false;
+async function next() {
+  const got = await choices();
+  if (!got) return;
+  const { list, at } = got;
+  let o = pick(list, seen, book.taste, at), again = false;
   if (!o && list.length) {
-    again();
-    if (now && list.length > 1) seen.keys.add(now.key);
-    o = pick(list, seen, pool.clock, saved.want.radius);
-    round = true;
+    seen = fresh();
+    if (now && list.length > 1) show(now, seen);
+    o = pick(list, seen, book.taste, at);
+    again = true;
   }
-  if (!o) return void nothing();
+  if (!o) return nothing();
+  offer(o, again ? '合適的都看過了，從頭再來一輪。' : at > book.want.radius && o.away > book.want.radius ? `${radius(book.want.radius)}內開著的太少，找到了 ${radius(at)}。` : `附近還有 ${(list.length - 1).toLocaleString('en-US')} 家可以換`);
+}
+
+function offer(o: Offer, note: string) {
   show(o, seen);
   now = o;
-  result(o, list.length, round);
-  live.textContent = `${o.dish.n}，${o.dish.p ? `${o.dish.p} 元` : o.dish.g ? `估計 ${o.dish.g[0]} 到 ${o.dish.g[1]} 元` : '沒有標價'}，${o.shop.n}`;
+  result(o, note);
+  live.textContent = `${o.shop.n}，${GROUPS[o.shop.g]}，${far(o.away)}`;
+}
+
+/** Arrived, and it is shut: the nearest one open, from that door. */
+async function rescue(shut: Shop, type: number) {
+  mood = { ...calm(), type };
+  // Noted once the shops are here: with no signal at the door, they can ask again.
+  if (!(await arrive({ name: `${shut.n} 旁邊`, at: shut.at }))) return;
+  book.off[shut.id] = { n: shut.n, on: today(), why: 'shut' };
+  untake(shut);
+  save(book);
+  const got = await choices();
+  if (!got) return;
+  const o = nearest(got.list, shut);
+  if (!o) return nothing();
+  offer(o, '離那裡最近、現在開著的');
 }
 
 function waiting() {
-  screen('meal', top(), h('div.slip.wait', { 'aria-busy': 'true' }, h('p.kind', null, '正在翻附近的菜單…'), h('div.bone.a'), h('div.bone.b'), h('div.bone.c')));
+  screen('meal', top(), h('div.slip.wait', { 'aria-busy': 'true' }, h('p.kind', null, '正在看附近哪些店開著…'), h('div.bone.a'), h('div.bone.b'), h('div.bone.c')));
 }
 
 function top() {
   return h('header.top', null,
-    h('button.place', { type: 'button', onclick: () => history.state?.meal ? history.back() : leave(), 'aria-label': `換地方，現在是${here?.name}` }, icon('back'), h('span', null, here?.name ?? '')),
-    h('button.tune', { type: 'button', onclick: () => tune() }, icon('tune'), h('span', null, wantWords(saved.want)))
-  );
+    h('button.place', { type: 'button', onclick: () => (history.state?.meal ? history.back() : start()), 'aria-label': `換地方，現在是${here?.name}` }, icon('back'), h('span', null, here?.name ?? '')),
+    h('button.pill', { type: 'button', onclick: () => filterSheet(book.want, w => void change(w)) }, icon('tune'), h('span', null, wantWords(book.want))),
+    h('button.pill', { type: 'button', onclick: together }, icon('people'), h('span', null, '一起選')));
 }
 
 async function change(want: Want) {
-  const mine = visit;
-  saved.want = want;
-  save(saved);
+  book.want = want;
+  save(book);
   if (!here) return;
-  if (want.radius > ready) {
-    waiting();
-    try {
-      await reach(want.radius);
-    } catch {
-      if (mine === visit) { here = null; start('offline'); }
-      return;
-    }
-    if (mine !== visit) return;
-  }
-  again();
-  next();
+  seen = fresh();
+  await next();
 }
 
-function tune() {
-  filterSheet(saved.want, w => (w.radius <= ready && pool ? pool.offers.filter(o => fits(o, w)).length : null), w => void change(w));
-}
-
-// The dish ──────────────────────────────────────────────────────────────────
-
-const STYLE: Record<string, string> = {
-  rice: '飯', noodle: '麵', soup: '湯餃羹', hotpot: '鍋物', burger: '漢堡三明治', breakfast: '早餐', western: '西式', japanese: '日式', fried: '炸物', light: '輕食', set: '套餐', snack: '小吃'
+/** Breakfast is a choice only while breakfast shops are open. */
+const types = (): [number, string][] => {
+  const { min } = taiwan();
+  return [[0, '隨便'], [RICE, '飯'], [NOODLE, '麵'], ...(min >= 240 && min < 810 ? [[BREAKFAST, '早餐・早午餐'] as [number, string]] : [])];
 };
-const day = (s: string) => `${+s.slice(5, 7)}/${+s.slice(8, 10)}`;
+function steer() {
+  const set = (f: () => void) => () => { f(); seen = fresh(); void next(); };
+  const out: [string, () => void][] = [
+    ...(mood.within !== undefined ? [[`${far(mood.within)}內`, () => delete mood.within] as [string, () => void]] : []),
+    ...(mood.under !== undefined ? [[`每人 $${mood.under} 以下`, () => delete mood.under] as [string, () => void]] : []),
+    ...[...mood.no].map((g): [string, () => void] => [`不要${GROUPS[g]}`, () => mood.no.delete(g)])
+  ];
+  return [
+    h('div.types', { role: 'group', 'aria-label': '想吃哪一種' }, types().map(([t, label]) =>
+      h('button', { type: 'button', 'aria-pressed': String(mood.type === t), onclick: set(() => (mood.type = t)) }, label))),
+    out.length > 0 && h('div.out', { 'aria-label': '這次避開的' }, out.map(([label, undo]) => h('button', { type: 'button', 'aria-label': `取消「${label}」`, onclick: set(undo) }, label, icon('close'))))
+  ];
+}
+
+function together() {
+  if (!here) return;
+  const all = around().filter(o => fits(o, { ...book.want, radius: Math.max(book.want.radius, 1000) }, calm()));
+  const by = new Map<Group, number>();
+  for (const o of all) by.set(o.shop.g, (by.get(o.shop.g) ?? 0) + 1);
+  const kinds = [...by].filter(([g]) => g !== 'other').sort((a, b) => b[1] - a[1]);
+  togetherSheet(kinds, no => all.filter(o => !no.has(o.shop.g)).length, no => { mood = { type: 0, no }; seen = fresh(); void next(); });
+}
+
+// The shop ──────────────────────────────────────────────────────────────────
+
 const spend = ([lo, hi]: [number, number]) => (lo <= 1 ? `$${hi.toLocaleString('en-US')} 以內` : `$${lo.toLocaleString('en-US')}–${hi.toLocaleString('en-US')}`);
-/** Why Bite thinks a place with no menu serves this. */
-const saidBy = (o: Offer) => {
-  const v = o.dish.v ?? -1;
-  const seen = `${o.on.slice(0, 4)}/${+o.on.slice(5, 7)}`;
-  if (v === -3) return `顧客 ${seen} 拍的菜單。現在的價格以店裡為準`;
-  if (v === -4) return `顧客 ${seen} 在 Google 評論寫的價格。現在的以店裡為準`;
-  return v === -2 ? 'Google 地圖上有這道的照片' : v > 0 ? `Google 評論有 ${v.toLocaleString('en-US')} 則提到這道` : v === 0 ? '店名就寫著這道' : 'Google 地圖上寫的餐廳類型';
-};
-const PRICE_FROM: Record<Offer['from'], (o: Offer) => string> = {
-  shop: o => `店家線上點餐價，${day(o.on)} 讀到`,
-  chain: o => `官網公告價，${day(o.on)} 讀到。各分店可能不同`,
-  map: o => (o.dish.p ? saidBy(o) : o.dish.g ? `看附近同類餐點估的，不是店家的價格。${o.shop.r && !o.shop.e ? `去過的人每人約花 ${spend(o.shop.r)}。` : ''}${saidBy(o)}` : o.shop.e ? `看附近同類的店估的，不是這家的消費。${saidBy(o)}` : `${saidBy(o)}，${day(o.on)} 讀到。菜單和價格請到店裡確認`),
-  listing: o => `${o.chain!.via.replace('（第三方）', '')}整理的官方價，${day(o.on)} 查證。各分店可能不同`
-};
+const onMap = (s: Shop) => `https://www.google.com/maps?cid=${[...s.id].reduce((n, x) => n * 36n + BigInt(parseInt(x, 36)), 0n)}`;
+const delivered = (s: Shop) => `https://www.google.com/search?q=${encodeURIComponent(`${s.n} Uber Eats foodpanda 外送`)}`;
+/** Streets are longer than the straight line, and people walk about 75 m a minute. */
+const walk = (m: number) => { const min = Math.max(1, Math.round((m * 1.3) / 75)); return min <= 30 ? `走路約 ${min} 分鐘` : ''; };
+const openWords = (o: Offer) => (o.open.state !== 'open' ? '' : o.open.left <= 60 ? `再 ${o.open.left} 分鐘打烊` : o.open.left >= 1435 ? '全天營業' : `營業到 ${o.open.until}`);
 
-export function mapLink(name: string, at: LatLng, address?: string): string {
-  return address
-    ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${name} ${address}`)}`
-    : `https://www.google.com/maps/search/${encodeURIComponent(name)}/@${at[0]},${at[1]},17z`;
-}
-
-const mapOf = (o: Offer) => (o.from === 'map' ? o.url : mapLink(o.shop.n, o.shop.at, o.shop.a));
-
-// A long name breaks between words, never inside one: 咖哩雞肉飯 / (無配菜).
+// A long name breaks between words, never inside one.
 const words = 'Segmenter' in Intl ? new Intl.Segmenter('zh-TW', { granularity: 'word' }) : null;
 function byWord(name: string): (string | Node)[] {
   const parts: string[] = [];
   for (const { segment: s } of words?.segment(name) ?? []) {
     const last = parts.at(-1);
-    // A lone 飯 or 堡, and a closing mark, stay with the word before.
+    // A lone 飯 or 店, and a closing mark, stay with the word before.
     if (last && !/^[(（【「]/.test(s) && (([...s].length === 1 && [...last].length < 4) || /[(（【「]$/.test(last) || /^[)）】」!！]/.test(s))) parts[parts.length - 1] += s;
     else parts.push(s);
   }
   return parts.length ? parts.flatMap((p, i) => (i ? [h('wbr'), p] : [p])) : [name];
 }
 
-function openWords(o: Offer): string {
-  if (o.open.state === 'open' && o.open.dish) return o.open.left <= 45 ? `這道再 ${o.open.left} 分鐘停止供應` : `這道供應到 ${o.open.until}`;
-  if (o.open.state === 'open') return o.open.left <= 45 ? `再 ${o.open.left} 分鐘打烊` : o.open.left >= 1435 ? '全天營業' : `營業到 ${o.open.until}`;
-  if (o.open.state === 'closed' && o.shop.x && o.shop.x >= taiwan().date) return `店家公告休到 ${day(o.shop.x)}`;
-  if (o.open.state === 'closed' && o.open.dish) return o.open.next ? `這道 ${o.open.next} 開始供應` : '這道現在沒有供應';
-  if (o.open.state === 'closed') return o.open.next ? `現在休息，${o.open.next} 開` : '今天休息或已打烊';
-  return '沒有營業時間，出發前先確認';
-}
-
-function modeWords(o: Offer, w: Want): string {
-  const m = o.shop.m;
-  if (w.mode === 'in' && m?.in !== 1) return '店家沒說能不能內用，請先問一下。';
-  if (w.mode === 'out' && m?.out !== 1) return '店家沒說能不能外帶，請先問一下。';
-  if (w.mode === 'del') return '外送範圍、運費以店家點餐頁為準。';
-  return '';
-}
-
-function result(o: Offer, count: number, round: boolean) {
-  const c = compare(o);
-  const mode = modeWords(o, saved.want);
-  const size = o.dish.n.length > 16 ? 'long' : o.dish.n.length > 8 ? 'mid' : 'short';
-  const slip = h('article.slip', { 'aria-label': '這一道' },
+function result(o: Offer, note: string) {
+  const s = o.shop, size = s.n.length > 14 ? 'long' : s.n.length > 7 ? 'mid' : 'short';
+  /** Not this one, and why: the next is chosen by it. */
+  const not = (f: () => void) => () => { f(); save(book); void next(); };
+  const why: [string, () => void][] = [
+    ...(o.away > 250 ? [['太遠', () => (mood.within = Math.max(200, Math.round((o.away * 0.7) / 50) * 50))] as [string, () => void]] : []),
+    ...(s.r && s.r[1] > 200 ? [['太貴', () => (mood.under = s.r![1])] as [string, () => void]] : []),
+    ...(s.g !== 'other' ? [[`不想吃${GROUPS[s.g]}`, () => { mood.no.add(s.g); likes(book, s.g, -1); }] as [string, () => void]] : []),
+    ['最近吃過', () => { book.ate.unshift({ id: s.id, n: s.n, g: s.g, on: today() }); }],
+    ...(mood.type ? [[`這家沒賣${mood.type === BREAKFAST ? '早餐' : mood.type === RICE ? '飯' : '麵'}`, () => { book.not[s.id] = (book.not[s.id] ?? 0) | mood.type; }] as [string, () => void]] : []),
+    ['不要再推薦', () => { book.off[s.id] = { n: s.n, on: today(), why: 'never' }; }]
+  ];
+  const slip = h('article.slip', { 'aria-label': '這一家' },
     h('div.said', null,
-    h('p.kind', null, STYLE[o.dish.s] ?? '主餐'),
-    h(`h1.dish.${size}`, { tabIndex: -1 }, ...byWord(o.dish.n)),
-    o.dish.p
-      ? h('p.price', null, h('span', null, 'NT$'), h('b', null, o.dish.p.toLocaleString('en-US')), o.dish.f && h('span', null, '起'))
-      : h('p.price.about', null, o.dish.g ? [h('span', null, '估計'), h('b', null, spend(o.dish.g))] : o.shop.r ? [h('span', null, o.shop.e ? '估計每人' : '每人約'), h('b', null, spend(o.shop.r))] : h('span', null, '沒有標價')),
-    h('p.source', { className: o.old ? 'source old' : 'source' }, o.old && o.dish.p ? (o.from === 'map' ? '這個價格有點久了。' : `這是 ${day(o.on)} 的價格，現在可能不同。`) : '', PRICE_FROM[o.from](o)),
-    c && h('section.pair', { 'aria-label': '店裡和外送平台的價格' },
-      h('div', null, h('span', null, '店家點餐'), h('b', null, `$${c.store}`)),
-      h('div', null, h('span', null, '外送平台'), h('b', null, `$${c.delivery}`)),
-      h('p', null, c.diff === 0 ? '兩邊一樣。' : c.diff > 0 ? `外送平台貴 $${c.diff}（${c.percent}%）。` : `外送平台便宜 $${-c.diff}（${-c.percent}%）。`, '店家自己列的價格，未含外送費與服務費。')
-    )),
+      h('p.kind', null, GROUPS[s.g]),
+      h(`h1.name.${size}`, { tabIndex: -1 }, ...byWord(s.n)),
+      s.r && h('p.spend', null, h('span', null, '每人約'), h('b', null, spend(s.r)))),
     h('hr'),
     h('div.shop', null,
-      h('h2', null, o.shop.n),
-      h('p', null, h('b', null, `直線 ${far(o.away)}`), h('span', null, openWords(o))),
-      o.shop.a && h('p.address', null, o.shop.a),
-      mode && h('p.mode', null, mode)
-    ),
+      h('p', null, h('b', null, `直線 ${far(o.away)}`), h('span', null, walk(o.away))),
+      h('p', { className: o.open.state === 'open' && o.open.left <= 60 ? 'soon' : '' }, openWords(o)),
+      s.k.length > 0 && h('p.known', null, h('span', null, '評論常提到'), s.k.join('、'))),
     h('div.links', null,
-      h('a', { href: mapOf(o), target: '_blank', rel: 'noopener noreferrer' }, icon('map'), '地圖'),
-      o.from !== 'map' && h('a', { href: o.url, target: '_blank', rel: 'noopener noreferrer' }, icon('out'), o.from === 'shop' ? '菜單和點餐' : '價格來源')
-    )
-  );
+      h('a', { href: onMap(s), target: '_blank', rel: 'noopener noreferrer' }, icon('out'), '看菜單'),
+      h('a', { href: delivered(s), target: '_blank', rel: 'noopener noreferrer' }, icon('find'), '查外送')));
+  const reasons = h('section.why', { 'aria-label': '換一家，順便說為什麼' }, h('p', null, note), h('div', null, why.map(([label, f]) => h('button', { type: 'button', onclick: not(f) }, label))));
   const act = h('div.act', null,
-    h('button.quiet', { type: 'button', onclick: () => take(o, slip, act) }, '就吃這個'),
-    h('button.main', { type: 'button', onclick: () => next() }, icon('again'), h('span', null, '換一道'))
-  );
-  screen('meal', top(), here?.note && h('p.note', null, here.note), slip,
-    h('p.count', null, round ? '這附近的都看過了，從頭再來一輪。' : `符合條件的有 ${count.toLocaleString('en-US')} 道`), act);
+    h('button.quiet', { type: 'button', onclick: () => take(o, slip, reasons, act) }, '就吃這家'),
+    h('button.main', { type: 'button', onclick: () => void next() }, icon('again'), h('span', null, '換一家')));
+  screen('meal', top(), steer(), here?.note && h('p.note', null, here.note), slip, reasons, act);
   slip.querySelector<HTMLElement>('h1')!.focus({ preventScroll: true });
 }
 
-function take(o: Offer, slip: HTMLElement, act: HTMLElement) {
-  if (chosen) return;
-  chosen = true;
-  saved.meals = [{ dish: o.dish.n, shop: o.shop.n, price: o.dish.p, on: taiwan().date }, ...saved.meals].slice(0, 60);
-  save(saved);
+function take(o: Offer, slip: HTMLElement, reasons: HTMLElement, act: HTMLElement) {
+  const s = o.shop;
+  book.ate.unshift({ id: s.id, n: s.n, g: s.g, on: today() });
+  likes(book, s.g, 1);
+  book.going = { shop: s, type: mood.type, at: Date.now() };
+  save(book);
   slip.classList.add('taken');
-  slip.querySelector('.price')!.append(h('strong.stamp', null, '就吃這個'));
+  slip.querySelector('.said')!.append(h('strong.stamp', null, '就吃這家'));
+  reasons.replaceChildren(h('p', null, '到了卻沒開？'), h('div', null,
+    h('button', { type: 'button', onclick: () => void rescue(s, mood.type) }, '沒開，換最近的一家')));
   act.replaceChildren(
-    h('button.quiet', { type: 'button', onclick: () => {
-      // Changed their mind: it was never eaten.
-      saved.meals = saved.meals.slice(1);
-      save(saved);
-      next();
-    } }, '再想想'),
-    h('a.main', { href: mapOf(o), target: '_blank', rel: 'noopener noreferrer' }, icon('map'), h('span', null, '怎麼去'))
-  );
-  live.textContent = `記下了：${o.dish.n}`;
+    h('button.quiet', { type: 'button', onclick: () => { untake(s); save(book); void next(); } }, '再想想'),
+    h('a.main', { href: onMap(s), target: '_blank', rel: 'noopener noreferrer' }, icon('map'), h('span', null, '怎麼去')));
+  act.querySelector<HTMLElement>('a')!.focus({ preventScroll: true });
+  live.textContent = `記下了：${s.n}`;
+}
+/** Changed their mind, or it was shut: it was never eaten. */
+function untake(s: Shop) {
+  if (book.going?.shop.id !== s.id) return;
+  delete book.going;
+  const i = book.ate.findIndex(a => a.id === s.id);
+  if (i >= 0) { book.ate.splice(i, 1); likes(book, s.g, -1); }
 }
 
 // Nothing fits ──────────────────────────────────────────────────────────────
 
-async function nothing() {
-  if (!pool || !here) return;
+function nothing() {
   now = null;
-  const mine = visit, at = here.at;
-  const list = h('ul.others');
-  const more = h('section.near', { hidden: true }, h('h2', null, '附近的餐廳'), h('p', null, '這些店 Bite 不知道賣什麼，先看看地圖再去。'), list);
-  const ways = h('div.ways');
-  const paint = () => {
-    const found = loosen(pool!, saved.want, RADII.filter(r => r <= ready), BUDGETS);
-    ways.replaceChildren(...found.map(l => h('button', { type: 'button', onclick: () => void change({ ...saved.want, ...l.change }) }, h('b', null, l.label), h('span', null, `${l.count} 道`))));
-    return found.length;
-  };
-  screen('meal', top(),
-    h('div.empty', { role: 'status' }, h('h1', null, '這裡沒有符合的'), h('p', null, `${wantWords(saved.want)}，找不到適合的主餐。`), ways),
-    more);
-  paint();
-  try {
-    await reach(4000);
-    if (mine !== visit || at !== here?.at) return;
-    if (!paint() && (saved.want.radius >= 4000 || !pool!.offers.length)) ways.replaceChildren(h('p', null, 'Bite 在這一帶還沒有讀到菜單。'));
-    const near = await data.others(at, 1500);
-    if (mine !== visit || at !== here?.at || !near.length) return;
-    list.replaceChildren(...near.map(n => h('li', null, h('a', { href: mapLink(n.name, n.at), target: '_blank', rel: 'noopener noreferrer' }, h('b', null, n.name), h('span', null, `直線 ${far(n.away)}`)))));
-    more.hidden = false;
-  } catch {
-    /* offline: what is on screen still stands */
-  }
+  const count = (w: Want, m: Mood) => around().filter(o => fits(o, { ...w, radius: ready }, m)).length;
+  const ways: [string, number, () => void][] = [];
+  const add = (label: string, w: Want, m: Mood) => { const n = count(w, m); if (n) ways.push([label, n, () => { mood = m; book.want = w; save(book); seen = fresh(); void next(); }]); };
+  const { within: _w, under: _u, ...plain } = mood;
+  if (mood.within !== undefined || mood.under !== undefined) add('遠一點、貴一點也可以', book.want, plain);
+  if (mood.no.size) add('不避開任何一種', book.want, { ...mood, no: new Set() });
+  if (mood.type) add('吃什麼都可以', book.want, { ...mood, type: 0 });
+  if (book.want.budget !== null) add('不限預算', { ...book.want, budget: null }, mood);
+  if (!ways.length) add('全部重來', { ...book.want, budget: null }, calm());
+  screen('meal', top(), steer(),
+    h('div.empty', { role: 'status' }, h('h1', null, ways.length ? '沒有符合的店' : '附近的店都休息了'),
+      h('p', null, ways.length ? `${radius(ready)}內現在開著的，都不符合。放寬一樣試試：` : `${radius(ready)}內，沒有 Bite 知道、現在還開著的店。晚點再試，或換個地方。`),
+      h('div.ways', null, ways.map(([label, n, f]) => h('button', { type: 'button', onclick: f }, h('b', null, label), h('span', null, `${n.toLocaleString('en-US')} 家`))))));
+  live.textContent = '沒有符合的店';
 }
 
-addEventListener('popstate', () => { document.querySelector('dialog')?.close(); leave(); });
+addEventListener('popstate', () => { document.querySelector('dialog')?.close(); start(); });
 if (history.state?.meal) history.replaceState(null, '');
 start();
 if ('serviceWorker' in navigator && import.meta.env.PROD) void navigator.serviceWorker.register('./sw.js').catch(() => {});

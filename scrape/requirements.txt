@@ -1,4 +1,0 @@
-duckdb>=1.4
-pyarrow>=22
-rapidocr>=3.10
-onnxruntime>=1.30

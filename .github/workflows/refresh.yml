@@ -1,0 +1,28 @@
+# Asks Google Maps about every shop again, once a week, and keeps the result as
+# the `shops` release: no new copy in git's history each week. Orbit-Core's
+# bite-site.yml puts it on the live site the morning after. The repository
+# variable REFRESH set to `off` stops it, and a run by hand works any time.
+name: refresh
+on:
+  schedule: [{ cron: '37 17 * * 1' }]
+  workflow_dispatch:
+permissions: { contents: write }
+concurrency: { group: refresh, cancel-in-progress: false }
+jobs:
+  refresh:
+    if: github.event_name == 'workflow_dispatch' || vars.REFRESH != 'off'
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    env: { GH_TOKEN: '${{ github.token }}', GH_REPO: '${{ github.repository }}' }
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with: { node-version: 24, cache: npm }
+      - run: npm ci && npm test
+      - run: gh release download shops --dir data --clobber || echo 'first round, the copy in git'
+      # Keeps nothing, and fails, when the answers can't be right.
+      - run: node scrape/refresh.ts --minutes 240
+      - run: node scrape/tiles.ts
+      - run: |
+          gh release view shops >/dev/null 2>&1 || gh release create shops --title 'Shops' --notes 'The newest good copy, made by the refresh workflow.' --latest=false
+          gh release upload shops data/places.ndjson.gz --clobber

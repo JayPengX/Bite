@@ -1,7 +1,7 @@
 type Child = Node | string | number | null | undefined | false | Child[];
 type Props = Record<string, unknown>;
 
-/** h('button.main', { onclick }, '換一道'): text always goes in as text. */
+/** h('button.main', { onclick }, '換一家'): text always goes in as text. */
 export function h(tag: string, props?: Props | null, ...kids: Child[]): HTMLElement {
   const [name, ...classes] = tag.split('.');
   const el = document.createElement(name || 'div');
@@ -31,7 +31,8 @@ const PATHS: Record<string, string> = {
   out: 'M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5',
   tune: 'M4 7h9M17 7h3M4 17h3M11 17h9M15 5v4M9 15v4',
   close: 'M6 6l12 12M18 6 6 18',
-  back: 'M15 5l-7 7 7 7'
+  back: 'M15 5l-7 7 7 7',
+  people: 'M9 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM2.5 20c0-3.6 2.9-6 6.5-6s6.5 2.4 6.5 6M16 4.5a3.5 3.5 0 0 1 0 6M18 14.4c2.1.8 3.5 2.8 3.5 5.6'
 };
 export function icon(name: keyof typeof PATHS): SVGElement {
   const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg');

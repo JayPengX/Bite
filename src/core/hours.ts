@@ -8,8 +8,7 @@ export function taiwan(now = new Date()): Clock {
 }
 const mins = (s: string) => +s.slice(0, 2) * 60 + +s.slice(3, 5);
 
-/** `dish`: it is the dish that has the times, not the door. */
-export type Open = { state: 'open'; until: string; left: number; dish?: true } | { state: 'closed'; next?: string; dish?: true } | { state: 'unknown' };
+export type Open = { state: 'open'; until: string; left: number } | { state: 'closed'; next?: string } | { state: 'unknown' };
 
 export function openAt(hours: Hours[] | undefined, c: Clock): Open {
   if (!hours?.length) return { state: 'unknown' };
@@ -37,12 +36,4 @@ export function openAt(hours: Hours[] | undefined, c: Clock): Open {
     return { state: 'open', ...best };
   }
   return { state: 'closed', ...(next ? { next: next.s } : {}) };
-}
-
-/** A dish served for part of the day, in a shop that may be open for more. */
-export function servedAt(shop: Open, served: Hours[] | undefined, c: Clock): Open {
-  if (!served || shop.state === 'closed') return shop;
-  const o = openAt(served, c);
-  if (o.state === 'closed') return { ...o, dish: true };
-  return o.state === 'open' && (shop.state !== 'open' || o.left < shop.left) ? { ...o, dish: true } : shop;
 }
