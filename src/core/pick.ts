@@ -30,7 +30,7 @@ export function timely(s: Style, c: Clock): number {
 export const comfort = (p: number) => (p < 60 ? 0.6 : p <= 280 ? 1 : p <= 450 ? 0.6 : p <= 800 ? 0.3 : 0.12);
 
 /** A dish with its price comes first; then one its guests name; a kind of food last. */
-const SAID = (v: number) => (v > 0 || v === -2 ? 0.35 : v === 0 ? 0.25 : 0.1);
+const SAID = (v: number) => (v > 0 || v === -2 ? 0.35 : v === 0 ? 0.25 : 0.02);
 export const trust = (o: Offer) => (o.from === 'shop' ? 1 : o.from === 'chain' ? 0.6 : o.from === 'map' ? (o.dish.p ? (o.dish.v === -3 ? 0.8 : 0.55) : SAID(o.dish.v ?? -1)) : 0.45) * (o.old ? 0.4 : 1) * (o.open.state === 'unknown' ? 0.8 : 1);
 
 export function pick(offers: Offer[], seen: Seen, clock: Clock, radius: number, random: () => number = Math.random): Offer | null {

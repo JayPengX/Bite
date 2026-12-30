@@ -57,7 +57,7 @@ export function onSign(name: string): Named[] {
     if (s && n !== '韓式料理') out.push({ n, s, v: 0 });
   }
   if (!out.length) for (const [re, n, s] of [[/鍋燒/, '鍋燒麵', 'noodle'], [/[碳炭]烤|串烤/, '燒烤', 'japanese'], [/麵(?:館|店|攤|食館|屋)|拌麵|麵$/, '麵', 'noodle'], [/熱炒|快炒/, '熱炒', 'rice'], [/素食|蔬食/, '素食', 'light'], [/麻辣/, '麻辣鍋', 'hotpot'], [/涮涮/, '涮涮鍋', 'hotpot'], [/[鍋火]鍋|鍋物|個人鍋|鍋$/, '火鍋', 'hotpot'], [/羹/, '羹', 'soup'], [/烤魚/, '烤魚', 'rice'], [/麵[舖鋪坊莊王]|製麵/, '麵', 'noodle'], [/居酒屋|串/, '居酒屋料理', 'japanese'], [/海產|海鮮/, '海鮮料理', 'rice'], [/越南|越式|台越/, '越南料理', 'noodle'], [/泰式|泰食|泰國/, '泰國料理', 'rice'], [/川菜|四川/, '川菜', 'rice'], [/台菜|臺菜|合菜/, '台菜', 'rice'], [/義式|歐風|歐陸/, '義大利料理', 'western'], [/韓式|韓國/, '韓國料理', 'rice'], [/客家/, '客家菜', 'rice'], [/港式|茶餐廳/, '港式料理', 'rice'], [/早餐|早點|晨食/, '早餐', 'breakfast'], [/早午餐|brunch/i, '早午餐', 'western'], [/簡餐|快餐/, '簡餐', 'rice']] as [RegExp, string, Style][])
-    if (re.test(left)) { out.push({ n, s, v: 0 }); break; }
+    if (re.test(left)) { out.push({ n, s, v: /^(?:鍋燒麵|麻辣鍋|涮涮鍋|火鍋|烤魚|燒烤)$/.test(n) ? 0 : -1 }); break; }
   return out.slice(0, 4);
 }
 
@@ -108,7 +108,8 @@ export function plated(plates: string[], shop: string): Named[] {
 }
 
 export function mealsOf(name: string, seen: NonNullable<Read['seen']>, menu: Named[] = [], today = '9999-12'): Named[] {
-  const sign = onSign(name);
+  // 自助餐 on a sign is a kind of place too, not a dish.
+  const sign = onSign(name).map(x => (/^(?:自助餐|素食自助餐|炸物)$/.test(x.n) ? { ...x, v: -1 } : x));
   const said = seen.said.flatMap(([w, v]) => { const s = v >= 2 ? mealWord(w) : null; return s ? [{ n: tidy(w), s, v }] : []; });
   // One dish once, by its best evidence; 炒麵 goes when 海鮮炒麵 is there too.
   const known = [...menu, ...paidFor(seen.paid ?? [], today)];
@@ -117,7 +118,9 @@ export function mealsOf(name: string, seen: NonNullable<Read['seen']>, menu: Nam
   const out = [...known, ...more.filter(x => !known.some(y => y.n.includes(x.n))), ...sign.filter(x => ![...known, ...more].some(y => y.n.includes(x.n)))];
   const tidyOut = out.flatMap(x => { const n = plainly(x.n); return n.length > 1 && !(x.v !== 0 && TALK.test(n)) ? [{ ...x, n }] : []; });
   const kept = tidyOut.filter((x, i) => tidyOut.findIndex(y => y.n === x.n) === i).slice(0, Math.max(8, Math.min(known.length + 3, 30)));
-  return kept.length ? kept : fromKind(seen.kinds);
+  // A kind of food says nothing once a dish is known.
+  const dishes = kept.filter(x => x.v !== -1);
+  return dishes.length ? dishes : kept.length ? kept : fromKind(seen.kinds);
 }
 
 /** What most say a person spends; when they split evenly, all of it. */
