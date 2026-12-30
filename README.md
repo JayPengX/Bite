@@ -31,7 +31,8 @@ npm run dev
 
 With a build being served (`npm run build && npm run preview`):
 `node tools/flow.cjs` walks the app at twelve landmarks and watches every
-request; `node tools/audit.cjs 100` opens the real page behind 100 random dishes.
+request; `node tools/audit.cjs 100` opens the real page behind 100 random dishes;
+`node tools/coverage.ts` searches Google at random spots and counts how much of it Bite has.
 
 ## How it fits together
 
@@ -39,6 +40,7 @@ request; `node tools/audit.cjs 100` opens the real page behind 100 random dishes
 | --- | --- |
 | `scrape/crawl.ts <source>` | reads every shop of one source into `.cache/` |
 | `scrape/sources/` | one small reader per platform, each with an off switch in `index.ts` |
+| `scrape/sweep.ts` | every place to eat on Google Maps, block by block, for `crawl.ts gmaps` to read |
 | `scrape/chains.ts` | the chains' prices → `data/chains.json` |
 | `scrape/overture.py`, `places.py`, `links.py` | the open map: places to start from, chains' branches, other restaurants |
 | `scrape/geocode.py` | a shop's address → a point |

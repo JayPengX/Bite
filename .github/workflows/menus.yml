@@ -48,10 +48,9 @@ jobs:
       - run: pip install -q -r scrape/requirements.txt
       - run: gh release download menus --dir data --clobber || echo 'first round'
       - run: node scrape/chains.ts && python scrape/overture.py --no-addresses && python scrape/places.py
-      # Twice: the first round names the neighbours the map doesn't have.
-      - run: node scrape/crawl.ts gmaps --minutes 110 --lanes 24
-      - run: node scrape/crawl.ts gmaps --minutes 60 --lanes 24
-      - run: python scrape/photos.py --minutes 120
+      - run: node scrape/sweep.ts --minutes 75 --lanes 24
+      - run: node scrape/crawl.ts gmaps --minutes 150 --lanes 24
+      - run: python scrape/photos.py --minutes 90
       - run: node scrape/said.ts
       - uses: actions/upload-artifact@v5
         with: { name: places, path: data/places.ndjson.gz, retention-days: 5 }

@@ -103,7 +103,7 @@ const NOT_A_MEAL = /飲料|茶飲|手搖|咖啡|cafe|café|coffee|珈琲|酒吧|
 /** Is this kind of place one that serves meals? */
 export const servesMeals = (kinds: string[]) =>
   kinds.some(k => /餐|食|麵|飯|鍋|小吃|料理|菜館|燒烤|烤肉|便當|熟食|早點|速食|漢堡|披薩|壽司|拉麵|牛排|海鮮|素|熱狗|三明治|快餐|炸雞|攤/.test(k) && !/食品|食材|餐具|餐飲設備|供應商|批發|製造|雜貨|寵物|補習|教室|學校/.test(k));
-const nearby = (ps: any[], but: any) => ps.flatMap(o => {
+export const nearby = (ps: any[], but?: any) => ps.flatMap(o => {
   const at = spotOf(get(o, 9, 2), get(o, 9, 3)), kinds = (get(o, 13) ?? []).filter((x: unknown) => typeof x === 'string');
   return o !== but && at && servesMeals(kinds) ? [{ fid: o[10] as string, name: o[11] as string, at, kinds }] : [];
 });
@@ -115,10 +115,11 @@ async function template(h: Http): Promise<string> {
   const m = /\/search\?tbm=map[^"\\]+/.exec(a.body);
   return a.state === 'ok' && m ? new URL(m[0].replace(/&amp;/g, '&'), SITE).searchParams.get('pb') ?? '' : '';
 }
-async function ask(h: Http, q: string, [lat, lng]: [number, number], span: number) {
+/** Up to `most` places by the words, nearest the spot first. */
+export async function ask(h: Http, q: string, [lat, lng]: [number, number], span: number, most = 20) {
   const base = await (form ??= template(h));
   if (!base) return null;
-  const pb = base.replace(/^!1[sz][^!]*/, `!1s${q.replace(/!/g, ' ')}`).replace(/!1d[\d.]+!2d[\d.]+!3d[\d.]+/, `!1d${span}!2d${lng}!3d${lat}`);
+  const pb = base.replace(/^!1[sz][^!]*/, `!1s${q.replace(/!/g, ' ')}`).replace(/!1d[\d.]+!2d[\d.]+!3d[\d.]+/, `!1d${span}!2d${lng}!3d${lat}`).replace(/!7i\d+/, `!7i${most}`);
   const a = await h.ask(`${SITE}/search?${new URLSearchParams({ tbm: 'map', hl: 'zh-TW', gl: 'tw', q, pb })}`);
   if (a.state !== 'ok') return null;
   const o = parsed(a.body.slice(a.body.indexOf('\n') + 1));
@@ -139,6 +140,10 @@ export const gmaps: Source = {
     if (existsSync('.cache/gmaps.jsonl'))
       for (const l of readFileSync('.cache/gmaps.jsonl', 'utf8').split('\n').filter(Boolean))
         for (const n of (JSON.parse(l) as Shop).near ?? []) found.set(n.fid, [n.name, ...n.at]);
+    // And everything scrape/sweep.ts saw, block by block.
+    if (existsSync('.cache/sweep.jsonl'))
+      for (const l of readFileSync('.cache/sweep.jsonl', 'utf8').split('\n').filter(Boolean))
+        for (const [fid, name, a, b] of JSON.parse(l).near) found.set(fid, [name, a, b]);
     const cell = (a: number, b: number) => `${Math.round(a * 400)}_${Math.round(b * 400)}`;
     const mapped = new Map<string, [string, number, number][]>();
     for (const f of all) mapped.set(cell(f[1], f[2]), [...(mapped.get(cell(f[1], f[2])) ?? []), f]);
