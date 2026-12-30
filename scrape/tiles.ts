@@ -8,6 +8,7 @@ import { OFF } from './sources/index.ts';
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { chainDish, type Chain } from './chains.ts';
 import { readMenus } from './build.ts';
+import { neat } from './dish.ts';
 import { known as pricesOf, Prices, Spends } from './guess.ts';
 import { readPlaces, type Place } from './said.ts';
 import { sameName } from './sources/gmaps.ts';
@@ -23,7 +24,7 @@ const metres = (a: [number, number], b: [number, number]) =>
   Math.hypot((a[0] - b[0]) * 110_600, (a[1] - b[1]) * 111_300 * Math.cos((a[0] * Math.PI) / 180));
 
 const today = new Date(Date.now() + 8 * 3_600_000).toISOString().slice(0, 10);
-const shops: Shop[] = readMenus().filter(s => inTaiwan(s.at)).map(({ held, ...s }) => s);
+const shops: Shop[] = readMenus().filter(s => inTaiwan(s.at)).map(({ held, ...s }) => ({ ...s, menu: s.menu!.map(d => ({ ...d, n: neat(d.n) })) }));
 
 // Two platforms, one restaurant: the newer reading, then the longer menu.
 const cell = (at: [number, number]) => `${Math.round(at[0] * 400)}_${Math.round(at[1] * 400)}`;
@@ -85,7 +86,7 @@ function pack(list: Place[]) {
   const d = table<[string, Place['d'][0]['s'], number]>(), h = table<NonNullable<Place['h']>>(), on = table<string>(), g = table<[number, number]>();
   const spendOf = (x: Place): [number, number, 1] | 0 => { const y = spends.spend(x); return y ? [...y, 1] : 0; };
   const guess = (x: Place, d: Place['d'][0]) => { const y = prices.guess(d.n, x.c, x.at, x.r, d.v === -1 ? d.s : undefined); return y ? -2 - g.of([y.lo, y.hi]) : -1; };
-  const p = list.map(x => [x.n, x.at[0], x.at[1], x.c, on.of(x.on), x.h ? h.of(x.h) : -1, x.r ?? spendOf(x), ...x.d.flatMap(y => [d.of([y.n, y.s, tagsOf(y.n)]), y.v, y.p ? (y.f ? -y.p : y.p) : 0, y.p ? (y.on ? on.of(y.on) : -1) : guess(x, y)])]);
+  const p = list.map(x => [x.n, x.at[0], x.at[1], x.c, on.of(x.on), x.h ? h.of(x.h) : -1, x.r ?? spendOf(x), ...x.d.flatMap(y => [d.of([neat(y.n), y.s, tagsOf(y.n)]), y.v, y.p ? (y.f ? -y.p : y.p) : 0, y.p ? (y.on ? on.of(y.on) : -1) : guess(x, y)])]);
   for (const x of p) if (x.slice(7).some((v, i, a) => i % 4 === 3 && (v as number) < -1 && a[i - 1] === 0) && !x.slice(7).some((v, i) => i % 4 === 2 && v !== 0)) guessed++;
   return { d: d.all, h: h.all, on: on.all, g: g.all, p };
 }

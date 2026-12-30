@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { channelOf, readDish, tidy } from '../scrape/dish.ts';
+import { channelOf, readDish, tidy, neat } from '../scrape/dish.ts';
 
 const kind = (n: string, area: string, p = 120, type?: string) => readDish(n, area, p, type).kind;
 
@@ -80,4 +80,9 @@ test('a menu code goes, a grade of beef stays, and a name is said once', () => {
 test('a price written into the name comes off it', () => {
   assert.equal(readDish('鮪魚三明治45', '三明治', 45).name, '鮪魚三明治');
   assert.equal(readDish('鮪魚三明治45', '三明治', 60).name, '鮪魚三明治45');
+});
+
+test('names are shown without what a form or a photo left hanging', () => {
+  for (const [from, to] of [['沙朗+沙朗', '雙份沙朗'], ['八色丼/八色丼', '八色丼'], ['單點)德國香腸堡', '德國香腸堡'], ['素)薑黃炒飯', '薑黃炒飯(素)'], ['辣)豆漿拉麵', '豆漿拉麵(辣)'], ['蚵仔)烘蛋', '蚵仔烘蛋'], ['泰式海陸炒飯)', '泰式海陸炒飯'], ['鵝肉片飯:)', '鵝肉片飯'], ['川味麻辣麵 +', '川味麻辣麵'], ['人份風味小火鍋', '風味小火鍋'], ['海鮮鍋(白蝦/鯛(吳郭魚)', '海鮮鍋(白蝦/鯛(吳郭魚))']]) assert.equal(neat(from), to);
+  for (const n of ['牛肉麵', '水餃(10顆)', '起司蛋餅+奶茶', '炒飯/炒麵', '麻辣鍋(素)', 'BLT sandwich']) assert.equal(neat(n), n);
 });

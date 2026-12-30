@@ -16,6 +16,24 @@ export const tidy = (s: string) =>
     .replace(/\s+/g, ' ')
     .trim();
 
+/** A dish's name as the app shows it: what a shop's own form or a photo left hanging is taken off. */
+export const neat = (s: string) => {
+  let n = s
+    .replace(/^\s*([素辣])[)）]\s*(.+)$/, '$2($1)')
+    .replace(/^(?:單點?|商|外|彎|餐盒|原|細|寬)[)）]\s*(?=.{2})/, '')
+    .replace(/^人份(?=.{3})/, '')
+    .replace(/\s*:[)(]$/, '')
+    .replace(/[\s+＋/、,，_\-]+$/, '')
+    .replace(/^[\s+＋/、,，_\-]+/, '');
+  const open = (n.match(/[(（]/g) ?? []).length, shut = (n.match(/[)）]/g) ?? []).length;
+  if (shut > open) n = open ? n.replace(/[)）]$/, '') : n.replace(/[)）]/g, '');
+  else if (open > shut) n = /[(（]$/.test(n) ? n.slice(0, -1) : `${n})`;
+  // 沙朗+沙朗 is two of them; 丼/丼 is one, said twice.
+  const [, a, mark, b] = /^([^+＋/]+)([+＋/])([^+＋/]+)$/.exec(n) ?? [];
+  if (a && a.trim() === b.trim()) n = mark === '/' ? a.trim() : `雙份${a.trim()}`;
+  return n.trim() || s;
+};
+
 // A leading number, a letter code or a mark (A1., 03_, 【新品】, NEW!) is the shop's own order, not the dish.
 export const dishName = (s: string) => {
   let n = tidy(s).replace(/^[:：][^:：]{1,8}[:：]\s*/, '').replace(/^\d{3}\s*(?=\p{Script=Han})/u, '').replace(/^[@＠]|[@＠]$/g, '').replace(/^top\s*\d+[.．、]?\s*/i, '');
