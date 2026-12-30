@@ -97,7 +97,8 @@ export function looksRight(now: Dish[], was: Dish[]): boolean {
 }
 
 export function shopFrom(src: string, r: Read, geo: [number, number, number, string] | undefined): Shop | null {
-  if (/暫停營業/.test(r.name ?? '') || shutDown(r.name ?? '')) return null;
+  // A shop called _ or 0 can't be found by anyone.
+  if (!/\p{L}/u.test(r.name ?? '') || /暫停營業/.test(r.name ?? '') || shutDown(r.name ?? '')) return null;
   // A notice in the name (公休, 店休, 請先來電) is this week's, not the shop's.
   const name = tidy(r.name ?? '').replace(/\s*[(（【\[][^)）】\]]*(?:店休|公休|休息|休假|請|暫停|年假)[^)）】\]]*[)）】\]]/g, '').slice(0, 40).trim();
   if (r.gone || !r.menu || !name || NOT_A_SHOP.test(name)) return null;

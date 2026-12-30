@@ -137,7 +137,7 @@ export function perPerson(spent: Record<string, number>): [number, number] | und
 
 export function placeFrom(r: Read, menu: Named[] = []): Place | null {
   const s = r.seen, name = tidy(r.name ?? '').replace(/\s*[(（【\[|｜][^)）】\]]*(?:店休|公休|休息|訂位|預約|請|外送|加賴|line)[^)）】\]]*[)）】\]]?/gi, '').slice(0, 30).trim();
-  if (r.gone || !s || !r.spot || !name || shutDown(r.name ?? '') || /暫停營業|已搬遷|已結束|露營/.test(r.name ?? '')) return null;
+  if (r.gone || !s || !r.spot || !/\p{L}/u.test(name) || shutDown(r.name ?? '') || /暫停營業|已搬遷|已結束|露營/.test(r.name ?? '')) return null;
   const d = mealsOf(name, s, menu, r.at);
   // A bar or a cake shop counts only when its guests name a meal.
   if (!servesMeals(s.kinds) && !(/咖啡|酒吧|酒館|甜品|餅店|茶|冰/.test(s.kinds.join()) && d.some(x => x.v >= 3 || x.p))) return null;
