@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { dishesOf, looksRight, merge, partOfDay, shopFrom } from '../scrape/build.ts';
 import { board, type Word } from '../scrape/board.ts';
-import { mealsOf, onSign, paidFor, plainly, plated } from '../scrape/said.ts';
+import { mealsOf, onSign, lastPhoto, paidFor, plainly, plated } from '../scrape/said.ts';
 import type { Dish, Shop } from '../src/core/types.ts';
 
 const d = (n: string, p: number): Dish => ({ n, p, s: 'rice', t: 0 });
@@ -81,6 +81,12 @@ test('a photographed menu: a price goes with the dish on its own line', () => {
   assert.deepEqual(board([w(10, 0, 100, '蝦仁炒飯'), w(300, 0, 40, '90', 0.8)]), []);
   assert.deepEqual(board([w(10, 0, 100, '蝦仁炒飯'), w(130, 0, 100, '加蛋'), w(300, 0, 40, '10')]), []);
   assert.deepEqual(board([w(10, 0, 100, '蝦仁炒飯'), w(300, 0, 40, '90'), w(10, 90, 100, '蝦仁炒飯'), w(300, 90, 40, '110')]), []);
+});
+
+test('a menu photo not read again keeps its prices, for two years', () => {
+  const was = { c: 'a', n: '示範麵店', at: [23.5, 120.5] as [number, number], on: '2026-01-01', d: [{ n: '牛肉麵', s: 'noodle' as const, v: -3, p: 120, on: '2025-03' }, { n: '乾麵', s: 'noodle' as const, v: 4 }, { n: '湯麵', s: 'noodle' as const, v: -3, p: 60, on: '2023-01' }] };
+  assert.deepEqual(lastPhoto(was, '2026-06-01').map(x => x.n), ['牛肉麵']);
+  assert.deepEqual(lastPhoto(undefined, '2026-06-01'), []);
 });
 
 test('a dish keeps its own name', () => {

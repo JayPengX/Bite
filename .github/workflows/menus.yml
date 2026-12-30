@@ -32,8 +32,31 @@ jobs:
       - uses: actions/upload-artifact@v5
         if: always()
         with: { name: 'read-${{ matrix.source }}', path: '.cache/${{ matrix.source }}.jsonl', include-hidden-files: true, retention-days: 5, if-no-files-found: ignore }
+  # Google Maps: everywhere without a menu online. Only the finished places
+  # leave this job, never what the reviews or the photos said word for word.
+  places:
+    if: github.event_name == 'workflow_dispatch' || vars.MENUS == 'on'
+    runs-on: ubuntu-latest
+    timeout-minutes: 355
+    env: { GH_TOKEN: '${{ github.token }}', GH_REPO: '${{ github.repository }}' }
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with: { node-version: 24 }
+      - uses: actions/setup-python@v6
+        with: { python-version: '3.13', cache: pip, cache-dependency-path: scrape/requirements.txt }
+      - run: pip install -q -r scrape/requirements.txt
+      - run: gh release download menus --dir data --clobber || echo 'first round'
+      - run: node scrape/chains.ts && python scrape/overture.py --no-addresses && python scrape/places.py
+      # Twice: the first round names the neighbours the map doesn't have.
+      - run: node scrape/crawl.ts gmaps --minutes 110 --lanes 24
+      - run: node scrape/crawl.ts gmaps --minutes 60 --lanes 24
+      - run: python scrape/photos.py --minutes 120
+      - run: node scrape/said.ts
+      - uses: actions/upload-artifact@v5
+        with: { name: places, path: data/places.ndjson.gz, retention-days: 5 }
   build:
-    needs: read
+    needs: [read, places]
     if: always() && needs.read.result != 'skipped'
     runs-on: ubuntu-latest
     timeout-minutes: 30
@@ -51,9 +74,12 @@ jobs:
         with: { pattern: read-*, path: .cache, merge-multiple: true }
       # The last good copy, over the one in git.
       - run: gh release download menus --dir data --clobber || echo 'first round'
+      - uses: actions/download-artifact@v6
+        if: needs.places.result == 'success'
+        with: { name: places, path: data }
       - run: node scrape/chains.ts
       - run: python scrape/overture.py && python scrape/places.py && python scrape/geocode.py
       - run: node scrape/build.ts && node scrape/tiles.ts
       - run: |
           gh release view menus >/dev/null 2>&1 || gh release create menus --title 'Menus' --notes 'The newest good copy, made by the menus workflow.' --latest=false
-          gh release upload menus data/menus.ndjson.gz data/chains.json --clobber
+          gh release upload menus data/menus.ndjson.gz data/chains.json data/places.ndjson.gz --clobber

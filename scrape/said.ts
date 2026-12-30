@@ -146,14 +146,19 @@ export const FILE = 'data/places.ndjson.gz';
 export const readPlaces = (): Place[] =>
   existsSync(FILE) && !OFF.has('gmaps') ? gunzipSync(readFileSync(FILE)).toString('utf8').split('\n').filter(Boolean).map(l => JSON.parse(l)) : [];
 
+/** A menu photo not read this round still says what it said last time. */
+export const lastPhoto = (was: Place | undefined, today: string): Named[] =>
+  (was?.d ?? []).filter(x => x.v === -3 && x.on && months(x.on, today) <= FRESH_MONTHS);
+
 function main() {
   const by = new Map(readPlaces().map(p => [p.c, p]));
   const lines = existsSync('.cache/gmaps.jsonl') ? readFileSync('.cache/gmaps.jsonl', 'utf8').split('\n').filter(Boolean) : [];
   // Photos of one menu, front and back; a dish at two prices is the newer photo's.
-  const menus = new Map<string, Named[]>();
+  const menus = new Map<string, Named[]>(), tried = new Set<string>();
   if (existsSync('.cache/photos.jsonl'))
     for (const l of readFileSync('.cache/photos.jsonl', 'utf8').split('\n').filter(Boolean)) {
       const r = JSON.parse(l) as { fid: string; on: string; words?: Word[] };
+      tried.add(r.fid);
       if (!r.words?.length || !r.on || months(r.on, new Date().toISOString()) > FRESH_MONTHS) continue;
       const was = menus.get(r.fid) ?? [];
       const now = board(r.words).map(b => ({ ...b, v: -3, on: r.on }));
@@ -164,9 +169,10 @@ function main() {
     const r = JSON.parse(l) as Read;
     if (!r.seen) continue;
     read++;
-    const p = OFF.has(`gmaps:${r.id}`) ? null : placeFrom(r, menus.get(r.seen.fid));
-    if (p) by.set(p.c, p);
-    else by.delete(BigInt(r.seen.fid.split(':')[1]).toString(36));
+    const c = BigInt(r.seen.fid.split(':')[1]).toString(36);
+    const p = OFF.has(`gmaps:${r.id}`) ? null : placeFrom(r, tried.has(r.seen.fid) ? menus.get(r.seen.fid) : lastPhoto(by.get(c), r.at));
+    if (p) by.set(c, p);
+    else by.delete(c);
   }
   const all = [...by.values()].sort((a, b) => a.at[0] - b.at[0] || a.at[1] - b.at[1]);
   writeFileSync(FILE, gzipSync(all.map(p => JSON.stringify(p)).join('\n') + '\n', { level: 9 }));

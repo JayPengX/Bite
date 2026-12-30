@@ -32,6 +32,8 @@ const fold = s => s.normalize('NFKC').replace(/[\p{Cf}]/gu, '').replace(/\n+/g, 
       let ok = false, text = '', shut = false;
       try {
         await p.goto(x.url, { waitUntil: 'domcontentloaded', timeout: 30_000 });
+        // The menu comes after the page does; on a busy computer, long after.
+        await p.waitForFunction(() => document.body.innerText.replace(/\s/g, '').length > 400, null, { timeout: 25_000 }).catch(() => {});
         let last = -1;
         // To the end of the page: some menus run to thirty screens and draw only what shows.
         for (let i = 0, same = 0; i < 80 && same < 6 && !ok; i++) {

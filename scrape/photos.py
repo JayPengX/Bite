@@ -3,7 +3,7 @@
 # memory for its words and where they stand, and dropped. Only the words are
 # kept, a line a photo, in .cache/photos.jsonl: scrape/board.ts makes sense of
 # them. Best-known places first; it can stop and carry on.
-import json, logging, os, sys, time, urllib.error, urllib.request
+import gzip, json, logging, os, sys, time, urllib.error, urllib.request
 from multiprocessing import get_context
 
 # One core a worker: the readers would otherwise each reach for all of them.
@@ -43,13 +43,19 @@ def read(job):
     # Four corners from the top left, clockwise: a photo is seldom straight.
     return {'fid': fid, 'url': url, 'on': on, 'words': [[[int(v) for p in b for v in p], t, round(float(s), 2)] for b, t, s in zip(r.boxes, r.txts, r.scores)]}
 
-def jobs(done):
+def known():
+    # Photos that gave prices last round, by place: a photo says the same twice.
+    if not os.path.exists('data/places.ndjson.gz'): return {}
+    return {int(p['c'], 36): max(d['on'] for d in p['d'] if d['v'] == -3)
+            for p in map(json.loads, gzip.open('data/places.ndjson.gz', 'rt', encoding='utf8')) if any(d['v'] == -3 for d in p['d'])}
+
+def jobs(done, had={}):
     found = {}
     if os.path.exists('.cache/gmaps.jsonl'):
         for l in open('.cache/gmaps.jsonl', encoding='utf8'):
             if not l.endswith('\n'): break
             s = json.loads(l).get('seen')
-            if s and s.get('menus') and s['fid'] not in done:
+            if s and s.get('menus') and s['fid'] not in done and max(m[1] for m in s['menus']) > had.get(int(s['fid'].split(':')[1], 16), ''):
                 # The newest photos of the menu, the first ones shown.
                 found[s['fid']] = (s['reviews'], sorted(s['menus'], key=lambda m: m[1], reverse=True)[:PER_SHOP])
     return [(f, u, on) for f, (_, ms) in sorted(found.items(), key=lambda x: -x[1][0]) for u, on in ms]
@@ -57,10 +63,11 @@ def jobs(done):
 if __name__ == '__main__':
     until = time.time() + 60 * float(sys.argv[sys.argv.index('--minutes') + 1] if '--minutes' in sys.argv else 110)
     n = bad = 0
+    had = known()
     with get_context('spawn').Pool(os.cpu_count() or 2) as pool, open(OUT, 'a', encoding='utf8') as out:
         while time.time() < until:
             done = {json.loads(l)['fid'] for l in open(OUT, encoding='utf8') if l.endswith('\n')}
-            todo = jobs(done)[:400]
+            todo = jobs(done, had)[:400]
             if not todo:
                 # The map may still be being read: look again shortly.
                 if '--follow' not in sys.argv: break
