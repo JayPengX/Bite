@@ -68,13 +68,13 @@ of shop near by is shown instead.
 The app writes 估計 before both and says what they are from. They never count as a
 price: 只看有真實價格的菜 leaves them out, and a borrowed spend never passes a budget.
 
-| Of 229,444 places with something to eat | |
+| Of 229,442 places with something to eat | |
 | --- | --- |
-| a real price | 14.3% (from 8% in 屏東縣 to 21% in 臺北市) |
-| an estimate for the dish | 58.6% |
-| what visitors say one person spends | 16.0% |
-| the same, borrowed from shops near by | 8.5% |
-| nothing | 2.6% |
+| a real price | 14.6% (from 8% in 屏東縣 to 22% in 臺北市) |
+| an estimate for the dish | 59.6% |
+| what visitors say one person spends | 15.2% |
+| the same, borrowed from shops near by | 8.2% |
+| nothing | 2.5% |
 
 ## Ordering platforms, shop by shop
 
@@ -137,8 +137,8 @@ is within 27 m for half of them, within 119 m for 90%, and over 500 m off for 1%
 Done on 30 December 2026.
 
 - **Estimates.** `node scrape/guess.ts` hides real prices and guesses them: the range
-  held 79% of 2,528 hidden prices, with its middle 17% off or less for half of them.
-  From the kind of food alone, 73% of 506. A borrowed spend was the same range for 74%.
+  held 80% of 2,601 hidden prices, with its middle 17% off or less for half of them.
+  From the kind of food alone, 81% of 522. A borrowed spend was the same range for 73%.
 
 - **Coverage.** `node tools/coverage.ts 600`: Google Maps, searched at 600 random
   spots, showed 10,443 places to eat; Bite had 98.6% of them (4.4% with a full
@@ -151,6 +151,8 @@ Done on 30 December 2026.
   inside a choice of meat, or by a shop whose online menu was off that day.
 - **Photographed menus.** Ten menus compared by eye: 107 of 107 prices right, 3 names
   with a misread character, 1 with a badge stuck to it (since fixed).
+- **Boards written downwards.** The price under each dish: of 2,029 with an estimate to
+  hold them against, 80% were inside it, as were 81% of the prices read beside a dish.
 - **Prices in reviews.** 70 read by eye: about 67 were a dish at its price. The rest
   were phrases; the commonest are now filtered.
 - **The app.** `node tools/flow.cjs`: ten dishes in a row at 12 landmarks, no request
