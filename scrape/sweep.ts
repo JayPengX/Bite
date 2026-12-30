@@ -12,7 +12,7 @@ const FILE = '.cache/sweep.jsonl', MOST = 200;
 // Each word finds what the others don't: a breakfast shop is not a 餐廳 to Google.
 const WORDS = ['餐廳', '小吃', '早餐店', '麵店', '便當', '火鍋', '熱炒', '素食'];
 // What those leave out, asked only where there is food.
-const MORE = ['飯', '牛肉麵', '早午餐', '鹹酥雞', '滷味', '日本料理', '燒烤', '自助餐'];
+const MORE = ['飯', '牛肉麵', '早午餐', '鹹酥雞', '滷味', '日本料理', '燒烤', '自助餐', '炒飯', '越南料理', '韓式料理', '炸雞', '咖哩', '粥', '海鮮', '羹'];
 const SIDE = 0.04, LEAST = 0.0025;
 
 interface Block { q: string; a: number; b: number; side: number }
