@@ -11,6 +11,8 @@ const until = Date.now() + flag('minutes', 110) * 60_000, lanes = flag('lanes', 
 const FILE = '.cache/sweep.jsonl', MOST = 200;
 // Each word finds what the others don't: a breakfast shop is not a 餐廳 to Google.
 const WORDS = ['餐廳', '小吃', '早餐店', '麵店', '便當', '火鍋', '熱炒', '素食'];
+// What those leave out, asked only where there is food.
+const MORE = ['飯', '牛肉麵', '早午餐', '鹹酥雞', '滷味', '日本料理', '燒烤', '自助餐'];
 const SIDE = 0.04, LEAST = 0.0025;
 
 interface Block { q: string; a: number; b: number; side: number }
@@ -27,7 +29,8 @@ if (existsSync(FILE)) for (const l of readFileSync(FILE, 'utf8').split('\n').fil
 const map: [string, number, number][] = JSON.parse(readFileSync('.cache/food.json', 'utf8'));
 const blocks = new Set<string>();
 for (const [, a, b] of map) for (const i of [-1, 0, 1]) for (const j of [-1, 0, 1]) blocks.add(`${Math.floor(a / SIDE) + i},${Math.floor(b / SIDE) + j}`);
-const todo: Block[] = WORDS.flatMap(q => [...blocks].map(k => { const [i, j] = k.split(',').map(Number); return { q, a: (i + 0.5) * SIDE, b: (j + 0.5) * SIDE, side: SIDE }; }));
+const fed = new Set(map.map(([, a, b]) => `${Math.floor(a / SIDE)},${Math.floor(b / SIDE)}`));
+const todo: Block[] = [...WORDS, ...MORE].flatMap(q => [...(MORE.includes(q) ? fed : blocks)].map(k => { const [i, j] = k.split(',').map(Number); return { q, a: (i + 0.5) * SIDE, b: (j + 0.5) * SIDE, side: SIDE }; }));
 
 const h = httpFor({ hosts: gmaps.hosts, gapMs: 50, lanes });
 let n = 0, bad = 0, i = 0, busy = 0;
