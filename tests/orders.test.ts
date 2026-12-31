@@ -32,11 +32,11 @@ test('a page that adds the town is the shop’s only near that town', () => {
 test('what the owner adds after the name is dropped, but never a town', () => {
   const spots = [{ n: '示山區', a: '', at, k: 'district' }];
   assert.deepEqual(uber(['示範阿明雞排'], [shop('a', '示範阿明雞排(炸物、飲料)')], spots), { a: '示範阿明雞排' });
-  assert.deepEqual(uber(['示範阿明雞排'], [shop('a', '示範阿明雞排(示山)')], spots), {});
+  assert.deepEqual(uber(['示範阿明雞排'], [shop('a', '示範阿明雞排(示山)')], spots), { a: '?' }, 'it may be another town’s');
 });
 
 test('foodpanda’s names are read by their sound, and a short or foreign one is not enough', () => {
-  assert.equal(pageName('panda', 'dcg9/shi-fan-wan-dan-fan-dcg9'), 'shifanwandanfan');
+  assert.deepEqual(pageName('panda', 'dcg9/shi-fan-wan-dan-fan-dcg9'), ['shi', 'fan', 'wan', 'dan', 'fan']);
   const pages = ['ab12/a-ming-shan-hai-niu-rou-mian', 'cd34/he-ji-niu-rou-mian', 'ef56/yu-yong-heng'];
   assert.deepEqual([...matched([shop('a', '阿明山海牛肉麵'), shop('b', '何記牛肉麵'), shop('c', '魚バカ')], pages, 'panda')], [['a', pages[0]]]);
 });
@@ -46,4 +46,21 @@ test('the pages reach the phone with their shop', () => {
   const list = [s('a'), s('b', ['', 'ab12/shi-fan'])];
   assert.deepEqual(unpack(JSON.parse(JSON.stringify(pack(list)))), list);
   assert.equal('o' in pack([s('a')]), false);
+});
+
+test('the words for food and shop come and go, and what is its own must be the same', () => {
+  assert.deepEqual(uber(['示範阿明-炒飯熱炒專賣店'], [shop('a', '示範阿明小吃店')]), { a: '示範阿明-炒飯熱炒專賣店' });
+  assert.deepEqual(uber(['示家臭豆腐'], [shop('a', '示家牛肉麵')]), {}, 'a family name and another dish');
+  assert.deepEqual(uber(['示範廚房-中山店'], [shop('a', '示範廚房早午餐中山店'), shop('b', '示範廚房 民權店'), shop('c', '示範廚房早午餐 新生店')]), { a: '示範廚房-中山店' });
+});
+
+test('a big chain’s page is its branch’s, whatever is written round it', () => {
+  assert.deepEqual(uber(['麥當勞-示山民權-mcdonalds-s999', '肯德基kfc甜點專賣店-示山中正店', '肯德基kfc炸雞廚房-示山中正店'], [shop('a', '麥當勞-示山民權餐廳-設有得來速'), shop('b', '肯德基KFC-示山中正餐廳'), shop('c', '麥當勞-示山新生餐廳')]),
+    { a: '麥當勞-示山民權-mcdonalds-s999', b: '肯德基kfc甜點專賣店-示山中正店' });
+  assert.deepEqual([...matched([shop('a', '麥當勞-示山民權餐廳')], ['ab12/mai-dang-lao-s999-shi-shan-min-quan-dian', 'cd34/mai-dang-lao-huan-le-song-999shi-shan-min-quan-pandago'], 'panda')], [['a', 'ab12/mai-dang-lao-s999-shi-shan-min-quan-dian']]);
+});
+
+test('a closed account, a copy or a courier’s page is no place to order', () => {
+  assert.deepEqual(uber(['示範阿明牛肉麵-lost', 'duplicate示範阿明牛肉麵', 'do-not-activated-|-示範阿明牛肉麵'], [shop('a', '示範阿明牛肉麵')]), {});
+  assert.deepEqual([...matched([shop('a', '阿明山海牛肉麵')], ['ab12/a-ming-shan-hai-niu-rou-mian-pandago'], 'panda')], []);
 });

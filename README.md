@@ -61,7 +61,7 @@ phone: the squares near you ─► src/core/round.ts ─► one shop ─► why 
 - **A drawing never stands for a shop:** the drawn dishes are kinds of food, on the start table and in 一起選. A shop's card shows only its own facts: what its reviews keep naming, its stars, its hours, what people spend.
 - **The exact spot never leaves memory:** not in a request, an address, storage or a log. A shop just chosen is kept on the phone for three hours, for 沒開.
 - **A photo only of a shop you stop at,** and only when it is surely that shop's: one flicked past costs none. Google gives 1,000 a month free, so the server stops at 900; it is told the shop, never where you are, and keeps nothing.
-- **A delivery page only when it is surely that shop's:** both publish a list of their shops' pages for robots, with names and no places. Brand and branch must agree, and only one page and one shop may fit. No other page of theirs is read.
+- **A delivery page only when it is surely that shop's:** both publish a list of their shops' pages for robots, with names and no places. Brand and branch must agree, and only one page and one shop may fit; the words for food and shop, which each list writes its own way, don't count. A name several share is a search. Closed accounts are skipped. No other page of theirs is read.
 - **From Google, only facts are kept:** never a review's words, a reviewer, a photo or a phone number. The reader says who it is and stops when refused.
 
 ## Project structure
