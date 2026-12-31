@@ -12,7 +12,7 @@ export const wantWords = (w: Want) => `${radius(w.radius)}${w.budget ? `・$${w.
 
 function sheet(title: string, ...body: Parameters<typeof h>[2][]): HTMLDialogElement {
   const d = h('dialog.sheet', { 'aria-label': title },
-    h('div.head', null, h('h2', null, title), h('button.x', { type: 'button', 'aria-label': '關閉', onclick: () => d.close() }, icon('close'))),
+    h('div.head', null, h('h2', { tabIndex: -1, autofocus: true }, title), h('button.x', { type: 'button', 'aria-label': '關閉', onclick: () => d.close() }, icon('close'))),
     h('div.body', null, ...body)) as HTMLDialogElement;
   // The dark around it closes it too.
   d.addEventListener('click', e => e.target === d && d.close());
@@ -77,24 +77,27 @@ export function bookSheet(b: Book, change: () => void) {
 }
 
 const link = (href: string, text: string) => h('a', { href, target: '_blank', rel: 'noopener noreferrer' }, text);
+const MAIL = 'hello@jaypengx.com';
 export async function aboutSheet() {
-  const facts = h('p', null, '正在讀取…');
+  const count = h('b', null, '—'), fresh = h('b', null, '—');
+  const fact = (name: Parameters<typeof icon>[0], title: string, words: string) => h('li', null, icon(name), h('div', null, h('b', null, title), h('span', null, words)));
+  const write = `mailto:${MAIL}?subject=${encodeURIComponent('Bite 店家資料')}&body=${encodeURIComponent('店名和分店：\n要更正或移除：\n')}`;
   sheet('關於 Bite',
-    facts,
-    h('h3', null, '店家資料從哪裡來'),
-    h('p', null, '店名、營業時間、評論常提到的菜、評分和每人花費，都來自 Google 地圖，每週更新。沒有營業時間、評論太少或已歇業的店不會出現。評論內容和留言的人都不會存。'),
-    h('p', null, '是哪一種店，是看店名和評論判斷的，偶爾會錯。Bite 沒有菜單，出發前可以按「看菜單」，在 Google 地圖確認。'),
-    h('h3', null, '怎麼挑的'),
-    h('p', null, '只挑現在開著、還來得及吃的店。早上多挑早餐，晚上多挑正餐；越近、越常被你選的種類越容易出現，昨天和今天吃過的種類會少一點，而且每次換都盡量不一樣。'),
-    h('h3', null, '你的位置'),
-    h('p', null, '確切位置只留在手機裡，不會存起來，也不會傳出去。Bite 只會下載你附近約 5 公里見方的店家資料。打開地圖後，就由那個網站處理。按「看照片」時，Bite 會問 Google 要那家店的照片，只說是哪家店，不說你在哪裡。'),
-    h('h3', null, '你是店家？'),
-    h('p', null, '資料不對，或不想出現在 Bite，請到 ', link('https://github.com/JayPengX/Bite/issues/new', 'Bite 的 GitHub'), ' 告訴我們店名和分店，會更正或移除。'),
-    h('p.small', null, '車站和行政區來自 ', link('https://overturemaps.org/', 'Overture Maps Foundation'), '，含 ', link('https://www.openstreetmap.org/copyright', '© OpenStreetMap 貢獻者'), '（ODbL）。'));
+    h('p.lead', null, '不知道吃什麼，就幫你挑一家。'),
+    h('div.count', null, h('p', null, count, h('span', null, '家店，全台灣')), h('p', null, fresh, h('span', null, '每週更新'))),
+    h('ul.about', null,
+      fact('again', '怎麼挑', '現在開著、離你近、合這個時間。你常選的多一點，剛吃過的少一點。'),
+      fact('map', '資料來源', 'Google 地圖。店的種類是從店名和評論看的，偶爾會錯。'),
+      fact('out', '叫外送', '有上外送的店才有圖示，按了直接到那家店。有放大鏡的是同名的店不只一家，幫你搜尋。'),
+      fact('here', '你的位置', '只留在手機裡。Google 只知道要拿哪家店的照片，不知道你在哪。')),
+    h('div.owner', null,
+      h('h3', null, '你是店家？'),
+      h('p', null, '資料不對，或不想出現在這裡，寫信告訴我們店名和分店。'),
+      h('a.quiet', { href: write }, icon('mail'), h('span', { translate: false }, MAIL))),
+    h('p.small', null, '車站和行政區：', link('https://overturemaps.org/', 'Overture Maps Foundation'), '、', link('https://www.openstreetmap.org/copyright', '© OpenStreetMap 貢獻者'), '（ODbL）'));
   try {
     const ix = await data.index();
-    facts.textContent = `不知道吃什麼的時候，幫你挑一家現在開著的店。目前有 ${ix.shops.toLocaleString('en-US')} 家，${day(ix.built)} 更新。`;
-  } catch {
-    facts.textContent = '現在連不上網路，讀不到最新的數字。';
-  }
+    count.textContent = ix.shops.toLocaleString('en-US');
+    fresh.textContent = day(ix.built);
+  } catch { /* offline: the rest still reads */ }
 }

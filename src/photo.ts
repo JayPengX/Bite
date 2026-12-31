@@ -1,5 +1,5 @@
-// A shop's own photo, only when asked for: from Google through Orbit's server, which
-// is told which shop, never where you are. Kept while the page is open, no longer.
+// A shop's own photo, from Google through Orbit's server, which is told which shop,
+// never where you are. Kept while the page is open, no longer.
 import type { Shop } from './core/types.ts';
 
 export interface Photo { src: string; by?: [name: string, page: string] }
@@ -18,6 +18,9 @@ export function takenBy(header: string | null): Photo['by'] {
 }
 export const whyNot = (status: number, code: unknown): NoPhoto => (status === 404 && code === 'NO_PHOTO' ? 'none' : status === 429 && code === 'CAP_REACHED' ? 'full' : 'failed');
 
+/** This month's are used up: no more is asked till the page opens again. */
+let none = false;
+export const photosOut = () => none;
 export async function photoOf(s: Shop): Promise<Photo | NoPhoto> {
   const was = had.get(s.id);
   if (was) return was;
@@ -27,6 +30,7 @@ export async function photoOf(s: Shop): Promise<Photo | NoPhoto> {
     got = r.ok ? { src: URL.createObjectURL(await r.blob()), by: takenBy(r.headers.get('X-Photo-By')) } : whyNot(r.status, (await r.json().catch(() => null))?.code);
   } catch { /* offline, or too slow */ }
   // One that did not come may the next time.
+  if (got === 'full') none = true;
   if (got !== 'failed') had.set(s.id, got);
   return got;
 }

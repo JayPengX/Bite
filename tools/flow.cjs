@@ -18,7 +18,10 @@ const marks = [['臺北站', '臺北'], ['公館站', '臺北'], ['板橋站', '
     await p.clock.install({ time: new Date(time) });
     p.setDefaultTimeout(8000);
     p.asked = [];
-    p.on('request', r => p.asked.push(r.url() + (r.postData() ?? '')));
+    // A photo is asked of Google, 900 a month for everyone: never here, on the live site either.
+    const PHOTO = '/api/bite/photo';
+    await p.route(`**${PHOTO}`, r => r.fulfill({ status: 404, contentType: 'application/json', body: '{"code":"NO_PHOTO"}' }));
+    p.on('request', r => (r.url().endsWith(PHOTO) ? must(Object.keys(r.postDataJSON()).sort().join() === 'at,id,n' && r.postDataJSON().at.join() !== (o.geolocation ? [o.geolocation.latitude, o.geolocation.longitude].join() : ''), `a photo asked with ${r.postData()}`) : p.asked.push(r.url() + (r.postData() ?? ''))));
     p.on('pageerror', e => wrong.push(`error: ${e.message}`));
     p.on('console', m => m.type() === 'error' && !/ERR_INTERNET_DISCONNECTED|Failed to load resource/.test(m.text()) && wrong.push(`console: ${m.text()}`));
     await p.goto(HOME);
@@ -51,27 +54,54 @@ const marks = [['臺北站', '臺北'], ['公館站', '臺北'], ['板橋站', '
     }
   };
 
-  // 看照片, Google's part played here: one ask a shop, told the shop and never the spot.
+  // The photo, Google's part played here: by itself, one ask a shop looked at, told the shop and never the spot.
   const photo = async () => {
     const m = marks[5], p = await open(at(m)), told = [];
     let say = { status: 200, contentType: 'image/svg+xml', headers: { 'X-Photo-By': encodeURIComponent('["示範客人",""]') }, body: '<svg xmlns="http://www.w3.org/2000/svg" width="300" height="200"><rect width="300" height="200" fill="#c96"/></svg>' };
     await p.route('**/api/bite/photo', r => (told.push(r.request().postDataJSON()), r.fulfill(say)));
     await p.click('text=用我的位置');
     await p.waitForSelector('.name');
-    must(!told.length, 'a photo nobody asked for');
-    await p.click('text=看照片');
-    await p.waitForSelector('.photo img');
-    must(await p.waitForFunction(() => document.querySelector('.photo img').naturalWidth > 0).catch(() => 0), 'the photo is not shown');
-    must(/示範客人・Google Maps/.test(await p.innerText('.photo')) && !(await p.$('.links button')), `the photo's line: ${await p.innerText('.photo')}`);
+    for (let i = 0; i < 5; i++) await p.click('text=換一家');
+    must(!told.length, 'a photo of a shop flicked past');
+    await p.waitForSelector('.said img');
+    must(await p.waitForFunction(() => document.querySelector('.said img').naturalWidth > 0).catch(() => 0), 'the photo is not shown');
+    must(/示範客人・Google Maps/.test(await p.innerText('.by')), `the photo's line: ${await p.innerText('.by')}`);
     await shot(p, 'photo');
     must(told.length === 1 && told[0].n === (await name(p)) && Object.keys(told[0]).sort().join() === 'at,id,n' && !m.at.every((v, i) => told[0].at[i] === v), `told ${JSON.stringify(told)}`);
-    for (const [status, code, words] of [[404, 'NO_PHOTO', '沒有這家店的照片'], [429, 'CAP_REACHED', '用完了'], [502, 'PHOTO_FAILED', '再試一次']]) {
+    for (const [status, code, words] of [[404, 'NO_PHOTO', ''], [502, 'PHOTO_FAILED', '再試一次'], [429, 'CAP_REACHED', '用完了']]) {
       say = { status, contentType: 'application/json', body: JSON.stringify({ code }) };
+      const n = told.length;
       await p.click('text=換一家');
-      await p.click('text=看照片');
-      await p.waitForSelector('.photo p:not(.hush)');
-      must((await p.innerText('.photo')).includes(words), `${code}: ${await p.innerText('.photo')}`);
+      await p.waitForSelector('.said.seen');
+      await p.waitForSelector('.said:not(.seen)');
+      must(told.length === n + 1 && (await p.innerText('.by').catch(() => '')).includes(words), `${code}: ${await p.innerText('.by').catch(() => '')}`);
     }
+    // Used up: nothing more is asked.
+    const n = told.length;
+    await p.click('text=換一家');
+    await p.waitForTimeout(900);
+    must(told.length === n && !(await p.$('.said.seen')), 'asked after the last one');
+    await p.context().close();
+  };
+
+  // Delivery: only the apps a shop is on, at its own page, or a search when several share its name.
+  const orders = async () => {
+    const m = marks[5], p = await open({ ...at(m), permissions: ['geolocation', 'clipboard-read', 'clipboard-write'] }), seen = { own: 0, search: 0, none: 0 };
+    await p.click('text=用我的位置');
+    await p.waitForSelector('.name');
+    for (let i = 0; i < 40 || (!(seen.own && seen.none) && i < 200); i++) {
+      for (const [app, own, search] of [['Uber Eats', /^https:\/\/www\.ubereats\.com\/tw\/store\/[^/]+\/[\w-]{22}$/, /^https:\/\/www\.ubereats\.com\/tw\/search\?q=/], ['foodpanda', /^https:\/\/www\.foodpanda\.com\.tw\/restaurant\/[a-z0-9]{4}\/[\w-]+$/, /^https:\/\/www\.foodpanda\.com\.tw\/restaurants\/new\?lat=/]]) {
+        const a = p.locator(`.order a[aria-label*="${app}"]`);
+        if (!(await a.count())) { seen.none++; continue; }
+        const to = await a.getAttribute('href'), says = await a.getAttribute('aria-label');
+        must(says.includes('訂這家') ? own.test(to) : search.test(to), `${app}: ${says} ${to}`);
+        seen[says.includes('訂這家') ? 'own' : 'search']++;
+      }
+      must(!(await p.$('.order:not(:has(a))')), 'delivery with no app');
+      await p.click('text=換一家');
+    }
+    must(seen.own && seen.none, `delivery links: ${JSON.stringify(seen)}`);
+    console.log(`delivery: ${seen.own} to the shop's own page, ${seen.search} to a search, ${seen.none} not there`);
     await p.context().close();
   };
 
@@ -192,7 +222,7 @@ const marks = [['臺北站', '臺北'], ['公館站', '臺北'], ['板橋站', '
     }
   };
   const run = (what, f) => f().catch(e => wrong.push(`${what}: ${e.message.split('\n').slice(0, 3).join(' ')}`));
-  await Promise.all([...[0, 1, 2, 3].map(i => run(`lane ${i}`, () => lane(i))), run('photo', photo), run('hours', hours), run('reasons', reasons), run('edges', edges)]);
+  await Promise.all([...[0, 1, 2, 3].map(i => run(`lane ${i}`, () => lane(i))), run('photo', photo), run('orders', orders), run('hours', hours), run('reasons', reasons), run('edges', edges)]);
   await b.close();
   console.log(wrong.length ? `WRONG\n- ${wrong.join('\n- ')}` : 'All as it should be');
   process.exit(wrong.length ? 1 : 0);

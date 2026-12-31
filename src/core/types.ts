@@ -16,6 +16,8 @@ export interface Shop {
   r?: [number, number];
   /** Its stars on Google, and from how many reviews. */
   v?: [number, number];
+  /** Its own pages on Uber Eats (name/number) and foodpanda (number/name); '?': the name is there, more than once; '' or none: not there. */
+  o?: [uber: string, panda: string];
   g: Group;
   /** Foods its reviews keep naming. */
   k: string[];
@@ -29,11 +31,13 @@ export interface Tile {
   p: [string, number, number, string, number, number, Group, ...number[]][];
   /** Stars and reviews, in the same order as the shops; 0: not known. */
   v?: ([number, number] | 0)[];
+  /** Delivery pages, by the shop's place in `p`. */
+  o?: Record<number, [string, string]>;
 }
 /** Just after a publish a server may still give the files of the page before: in another shape, it did not load. */
 export function unpack(t: Tile): Shop[] {
   if (!t.p.every(s => s[6] in GROUPS)) throw new Error('an area file of another shape');
-  return t.p.map(([n, lat, lng, id, h, r, g, ...k], i) => ({ id, n, at: [lat, lng], h: t.h[h], ...(r >= 0 ? { r: t.r[r] } : {}), ...(t.v?.[i] ? { v: t.v[i] as [number, number] } : {}), g, k: k.map(i => t.k[i]) }));
+  return t.p.map(([n, lat, lng, id, h, r, g, ...k], i) => ({ id, n, at: [lat, lng], h: t.h[h], ...(r >= 0 ? { r: t.r[r] } : {}), ...(t.v?.[i] ? { v: t.v[i] as [number, number] } : {}), ...(t.o?.[i] ? { o: t.o[i] } : {}), g, k: k.map(i => t.k[i]) }));
 }
 export interface Spot { n: string; a: string; at: [number, number]; k: string }
 

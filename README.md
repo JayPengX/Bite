@@ -29,7 +29,8 @@ When you don't know what to eat, Bite picks one place near you in Taiwan that is
 - **沒開？** At a shut door, one tap gives the nearest open place, from that door.
 - **一起選:** pass the phone round. Each person crosses out what they don't want, and Bite picks from what is left.
 - **It learns:** kinds you say yes to come up a little more. Only on your phone.
-- **看照片:** one tap, one real photo of that shop.
+- **A real photo** of the shop on its card, by itself.
+- **Delivery, straight there:** only the apps a shop is on are shown, and each opens at that shop's own page. When several there share its name, it is a search.
 - **Your spot stays on your phone:** the phone asks only for squares about 5 km across.
 
 It doesn't know menus or dish prices: 看菜單 opens the shop on Google Maps, where they are. Someone who already knows what they want is better off there too.
@@ -59,18 +60,21 @@ phone: the squares near you ─► src/core/round.ts ─► one shop ─► why 
 - **Variety by food, not only by kind:** 牛肉麵 at a noodle shop and at a Taiwanese kitchen count as the same. Fifty noodle shops don't get fifty chances to four curry houses' four.
 - **A drawing never stands for a shop:** the drawn dishes are kinds of food, on the start table and in 一起選. A shop's card shows only its own facts: what its reviews keep naming, its stars, its hours, what people spend.
 - **The exact spot never leaves memory:** not in a request, an address, storage or a log. A shop just chosen is kept on the phone for three hours, for 沒開.
-- **A photo only on a tap,** and only when it is surely that shop's. Google gives 1,000 a month free, so the server stops at 900; it is told the shop, never where you are, and keeps nothing.
+- **A photo only of a shop you stop at,** and only when it is surely that shop's: one flicked past costs none. Google gives 1,000 a month free, so the server stops at 900; it is told the shop, never where you are, and keeps nothing.
+- **A delivery page only when it is surely that shop's:** both publish a list of their shops' pages for robots, with names and no places. Brand and branch must agree, and only one page and one shop may fit. No other page of theirs is read.
 - **From Google, only facts are kept:** never a review's words, a reviewer, a photo or a phone number. The reader says who it is and stops when refused.
 
 ## Project structure
 
 ```
 data/
+├── orders.json          each shop's page on Uber Eats and foodpanda, when known
 ├── places.ndjson.gz     every shop: name, place, hours, stars, spend per person, what it sells
 └── spots.json           stations, districts and night markets to start from
 scrape/
 ├── refresh.ts           asks Google Maps about every shop again
 ├── google.ts, place.ts  what is read from an answer; which shops count and what each sells
+├── orders.ts            finds the delivery pages
 └── tiles.ts             the files the app downloads, by area
 src/
 ├── core/round.ts        what fits, and which one is next
@@ -108,8 +112,8 @@ The shops are looked at again early that same morning (`.github/workflows/refres
 
 ## You run a restaurant?
 
-Something wrong, or don't want to be here? [Open an issue](https://github.com/JayPengX/Bite/issues/new) with the shop and branch, and it will be fixed or removed.
+Something wrong, or don't want to be here? Write to [hello@jaypengx.com](mailto:hello@jaypengx.com) with the shop and branch, and it will be fixed or removed.
 
 ## Credits
 
-Shops from Google Maps. Stations and districts from [Overture Maps Foundation](https://overturemaps.org/), with [© OpenStreetMap contributors](https://www.openstreetmap.org/copyright) (ODbL).
+The Uber Eats and foodpanda marks, their owners', from [Simple Icons](https://simpleicons.org/). Shops from Google Maps. Stations and districts from [Overture Maps Foundation](https://overturemaps.org/), with [© OpenStreetMap contributors](https://www.openstreetmap.org/copyright) (ODbL).

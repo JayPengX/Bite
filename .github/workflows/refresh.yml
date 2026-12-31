@@ -19,10 +19,14 @@ jobs:
       - uses: actions/setup-node@v5
         with: { node-version: 24, cache: npm }
       - run: npm ci && npm test
-      - run: gh release download shops --dir data --clobber || echo 'first round, the copy in git'
+      - run: gh release download shops --pattern places.ndjson.gz --dir data --clobber || echo 'first round, the copy in git'
       # Keeps nothing, and fails, when the answers can't be right.
       - run: node scrape/refresh.ts --minutes 240
+      # Whose pages are on Uber Eats and foodpanda; when a list doesn't come, last week's stand.
+      - run: |
+          gh release download shops --pattern orders.json --dir data --clobber || echo 'the copy in git'
+          node scrape/orders.ts || echo '::warning::the delivery links stay as they were'
       - run: node scrape/tiles.ts
       - run: |
           gh release view shops >/dev/null 2>&1 || gh release create shops --title 'Shops' --notes 'The newest good copy, made by the refresh workflow.' --latest=false
-          gh release upload shops data/places.ndjson.gz --clobber
+          gh release upload shops data/places.ndjson.gz data/orders.json --clobber
