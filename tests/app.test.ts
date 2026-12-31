@@ -5,10 +5,11 @@ import { far, inTaiwan, metres, tilesAround } from '../src/core/geo.ts';
 import { takenBy, whyNot } from '../src/photo.ts';
 import { dayOf, dayWords, openAt, taiwan } from '../src/core/hours.ts';
 import { alike, brand, calm, fits, fresh, nearest, openShops, pick, show, START, suits, type Offer } from '../src/core/round.ts';
-import { search } from '../src/core/search.ts';
+import { merged, search } from '../src/core/search.ts';
 import { GROUPS, type Group, type Shop } from '../src/core/types.ts';
 import { DISHES, ROUND } from '../src/ui/dishes.ts';
-import { hidden, lately, likes, read } from '../src/store.ts';
+import { hidden, lately, likes, read, visited } from '../src/store.ts';
+import { askable } from '../src/find.ts';
 
 const day = [1, 2, 3, 4, 5, 6, 7], HERE: [number, number] = [25.05, 121.52];
 const shop = (id: string, o: Partial<Shop> = {}): Shop => ({ id, n: `${id}小館`, at: [25.051, 121.52], h: [{ days: day, start: '11:00', end: '20:00' }], r: [1, 200], g: 'rice', k: [], ...o });
@@ -148,3 +149,33 @@ test('`content` is only ever for something drawn: on a real element Safari puts 
 });
 
 test('a distance is metres up to a kilometre', () => assert.deepEqual([4, 334, 994, 996, 1840].map(far), ['10 公尺', '330 公尺', '990 公尺', '1.0 公里', '1.8 公里']));
+
+test('one list of places: the phone’s and Google’s, each once, the place before its parts and shops', () => {
+  const at = (n: number): [number, number] => [24.5 + n / 100_000, 121.2];
+  const known = [{ n: '示山站', a: '示範市', at: at(0), k: 'rail' }, { n: '大示山夜市', a: '示範市', at: at(9000), k: 'market' }];
+  const google = [
+    { id: '1', n: '示山車站', a: '示範市示範路1號', at: at(100), k: 'rail' },
+    { id: '2', n: '示山百貨 停車場', a: '示範市', at: at(3000), k: 'place' },
+    { id: '3', n: '示範燒肉-示山百貨店', a: '示範市', at: at(3000), k: 'place' },
+    { id: '4', n: '示山百貨', a: '示範市', at: at(3500), k: 'place' },
+    { id: '6', n: '示山百貨影城', a: '示範市', at: at(3520), k: 'place' },
+    { id: '4', n: '示山百貨', a: '', k: 'place' },
+    { id: '5', n: '示山高中', a: '示範縣', k: 'place' }
+  ];
+  assert.deepEqual(merged(known, google, '示山').map(f => f.n), ['示山站', '示山百貨', '示山高中', '示範燒肉-示山百貨店', '示山百貨 停車場', '大示山夜市']);
+  assert.deepEqual(merged(known, [], '示山').map(f => f.n), ['示山站', '大示山夜市'], 'with no answer, what the phone knows');
+  const uni = [{ id: '1', n: '臺大醫院示範分院', a: '示範市', k: 'big' }, { id: '2', n: '臺大示範小吃', a: '示範市', k: 'place' }, { id: '3', n: '國立臺灣大學', a: '示範市', k: 'big' }];
+  assert.deepEqual(merged([], uni, '台大').map(f => f.id), ['3', '1', '2'], 'a university by its short name');
+  assert.deepEqual(merged([], [{ id: '1', n: '巨山早餐', a: '示範市', k: 'place' }, { id: '2', n: 'Big 示範巨山購物中心', a: '示範市', k: 'big' }], '巨山').map(f => f.id), ['2', '1'], 'the mall before the shops by its name');
+  assert.equal(merged([{ n: '示範夜市', a: '示範縣示範鎮', at: at(0), k: 'market' }], [{ id: '1', n: '示範夜市', a: '示範縣示範鎮示範路', k: 'big' }], '示範夜市').length, 1, 'the same place, its position not told');
+  assert.equal(askable('示'), false);
+  assert.equal(askable('示ㄕㄢ'), false, 'half spelled');
+  assert.equal(askable('示山'), true);
+});
+
+test('the places looked up are kept, newest first, five of them', () => {
+  const b = read(null), spot = (n: string) => ({ n, a: '示範市', at: [24.5, 121.2] as [number, number], k: 'place' });
+  for (const n of ['一', '二', '三', '四', '五', '六', '三']) visited(b, spot(n));
+  assert.deepEqual(read(JSON.stringify(b)).been.map(p => p.n), ['三', '六', '五', '四', '二']);
+  assert.deepEqual(read('{"been":[{"n":"x"},3]}').been, []);
+});

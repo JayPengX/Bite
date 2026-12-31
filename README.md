@@ -16,7 +16,7 @@
 When you don't know what to eat, Bite picks one place near you in Taiwan that is open now. Not that one? Say why, and the next pick changes to fit. More than 160,000 shops, no account, no ads.
 
 <p align="center">
-  <img src="docs/screenshots/bite-1.webp" width="30%" alt="The start: use my location, or search a station, district or night market">
+  <img src="docs/screenshots/bite-1.webp" width="30%" alt="The start: use my location, or search a station, school, mall or address">
   <img src="docs/screenshots/bite-2.webp" width="30%" alt="One pick: how far, what people spend, its hours, and the reasons to turn it down">
   <img src="docs/screenshots/bite-3.webp" width="30%" alt="Choosing together: each person crosses out what they don't want">
 </p>
@@ -31,6 +31,8 @@ When you don't know what to eat, Bite picks one place near you in Taiwan that is
 - **It learns:** kinds you say yes to come up a little more. Only on your phone.
 - **A real photo** of the shop on its card, by itself.
 - **Delivery, straight there:** only the apps a shop is on are shown, and each opens at that shop's own page. When several there share its name, it is a search.
+- **Start from anywhere:** a station, a school, a mall or an address, found as [Orbit Transit](https://github.com/JayPengX/Orbit-Transit) finds it. The last five are there again next time.
+- **Easy to go back:** 上一家, a swipe to the right or the phone's own back brings back the shop before, and takes back what turning it down had noted.
 - **Your spot stays on your phone:** the phone asks only for squares about 5 km across.
 
 It doesn't know menus or dish prices: 看菜單 opens the shop on Google Maps, where they are. Someone who already knows what they want is better off there too.
@@ -41,6 +43,7 @@ It doesn't know menus or dish prices: 看菜單 opens the shop on Google Maps, w
 | --- | --- |
 | App | TypeScript, HTML and CSS built with Vite; no framework, no runtime dependencies |
 | Data | Shop facts from Google Maps, packed into one small file per 5 km square; stations and districts from Overture Maps |
+| Search | On the phone for stations, districts and night markets; Orbit-Core's `/bite/search` for the rest (Google Places) |
 | Photos | [Orbit-Core](https://github.com/JayPengX/Orbit-Core)'s `/bite/photo` (Cloudflare Workers, Google Places) |
 | Hosting | Cloudflare (static files), at jaypengx.com |
 | Tests | `node --test` with no network, and `tools/flow.cjs`, which walks the whole app in a browser |
@@ -60,6 +63,7 @@ phone: the squares near you ─► src/core/round.ts ─► one shop ─► why 
 - **Variety by food, not only by kind:** 牛肉麵 at a noodle shop and at a Taiwanese kitchen count as the same. Fifty noodle shops don't get fifty chances to four curry houses' four.
 - **A drawing never stands for a shop:** the drawn dishes are kinds of food, on the start table and in 一起選. A shop's card shows only its own facts: what its reviews keep naming, its stars, its hours, what people spend.
 - **The exact spot never leaves memory:** not in a request, an address, storage or a log. A shop just chosen is kept on the phone for three hours, for 沒開.
+- **A search tells Google the words typed,** through Orbit's server, and never where you are. It has 1,500 a month, a share of Google's free amounts; past that, or offline, the phone's own list still answers. The places looked up are kept on the phone and cleared with 全部清掉.
 - **A photo only of a shop you stop at,** and only when it is surely that shop's: one flicked past costs none. Google gives 1,000 a month free, so the server stops at 900; it is told the shop, never where you are, and keeps nothing.
 - **A delivery page only when it is surely that shop's:** both publish a list of their shops' pages for robots, with names and no places. Brand and branch must agree, and only one page and one shop may fit; the words for food and shop, which each list writes its own way, don't count. A name several share is a search. Closed accounts are skipped. No other page of theirs is read.
 - **From Google, only facts are kept:** never a review's words, a reviewer, a photo or a phone number. The reader says who it is and stops when refused.

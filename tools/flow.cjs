@@ -167,14 +167,14 @@ const marks = [['臺北站', '臺北'], ['公館站', '臺北'], ['板橋站', '
     await p.check('.cross label:nth-child(1) input');
     await p.click('text=選好了');
     for (let i = 0; i < 12; i++) { must(![first, second].includes(await kind(p)), `crossed out, and still ${await kind(p)}`); await p.click('.act .main'); }
-    // The budget holds and is kept; back leads to the start.
+    // The budget holds and is kept; the place's name leads to the start.
     await p.click('.pill');
     await p.check('#budget1');
     await shot(p, 'filters');
     await p.keyboard.press('Escape');
     await p.waitForSelector('dialog', { state: 'detached' });
     for (let i = 0; i < 8; i++) { must(/\$200 以內/.test(await p.innerText('.facts')), `over the budget: ${await p.innerText('.facts')}`); await p.click('.act .main'); }
-    await p.goBack();
+    await p.click('.place');
     await p.click('text=我的紀錄');
     await shot(p, 'record');
     const rows = await p.locator('.rows li').count();
@@ -204,6 +204,84 @@ const marks = [['臺北站', '臺北'], ['公館站', '臺北'], ['板橋站', '
     must(am >= 12 && pm <= 4, 'the hour is not in the pick');
   };
 
+  // A place only Google knows, its part played here: told the words and nothing else, kept for next time.
+  const find = async () => {
+    const p = await open({ permissions: [], hasTouch: true }), told = [], m = marks[5];
+    await p.route('**/api/bite/search', r => {
+      const b = r.request().postDataJSON();
+      told.push(b);
+      r.fulfill({ json: b.id ? { at: m.at } : { items: [{ id: 'far', n: '示範高中停車場', a: '示範市', at: [23, 120.2], k: 'place' }, { id: 'demo', n: '示範高中', a: '示範市示範路1號', k: 'place' }] } });
+    });
+    await p.fill('#where', '臺中');
+    await p.waitForSelector('.found button');
+    await p.fill('#where', '示');
+    await p.waitForTimeout(400);
+    must(!told.some(b => b.q === '示'), 'one character was asked');
+    await p.fill('#where', '示範高中');
+    await p.waitForSelector('.found button:has-text("示範高中")');
+    must((await p.locator('.found b').allInnerTexts()).join() === '示範高中,示範高中停車場', `found: ${await p.locator('.found b').allInnerTexts()}`);
+    await shot(p, 'found');
+    await p.keyboard.press('Enter');
+    await p.waitForSelector('.name');
+    must(told.at(-1).id === 'demo' && told.every(b => Object.keys(b).every(k => 'qids'.includes(k))) && new Set(told.map(b => b.s)).size === 1, `told ${JSON.stringify(told)}`);
+    must((await p.innerText('.place')).trim() === '示範高中', `at ${await p.innerText('.place')}`);
+    await p.click('.place');
+    await p.waitForSelector('.start');
+    await p.focus('#where');
+    await p.waitForSelector('.found button');
+    must((await p.innerText('.found')).includes('示範高中'), 'not kept');
+    // Google's part failing: what the phone knows still stands.
+    await p.unroute('**/api/bite/search');
+    await p.route('**/api/bite/search', r => r.fulfill({ status: 429, json: { code: 'CAP_REACHED' } }));
+    await p.fill('#where', '彰化');
+    await p.waitForTimeout(700);
+    must((await p.innerText('.found')).includes('彰化站'), 'nothing without Google');
+    await p.context().close();
+  };
+
+  // Back through the shops seen: the button, the browser's own back and forward, and a thumb.
+  const back = async () => {
+    const m = marks[5], p = await open({ ...at(m), hasTouch: true });
+    const kept = () => p.evaluate(() => JSON.parse(localStorage.getItem('bite.v2') ?? '{}'));
+    const is = async (n, what) => { const ok = await p.waitForFunction(n => document.querySelector('.name')?.innerText.replace(/\n/g, '') === n.replace(/\n/g, ''), n, { timeout: 3000 }).catch(() => 0); must(ok, `${what}: ${await name(p).catch(() => 'no shop')} and not ${n}`); };
+    await p.click('text=用我的位置');
+    await p.waitForSelector('.name');
+    must(!(await p.$('.told button')), 'a way back from the first');
+    const seen = [await name(p)];
+    for (let i = 0; i < 3; i++) { await p.click('.act .main'); seen.push(await name(p)); }
+    await p.click('text=上一家');
+    await is(seen[2], 'the button');
+    await p.goBack();
+    await is(seen[1], 'the browser’s back');
+    await p.goForward();
+    await is(seen[2], 'the browser’s forward');
+    // What turning one down noted is taken back with it.
+    const kindNow = await kind(p);
+    await tap(p, '不要再推薦');
+    must(Object.keys((await kept()).off).length === 1, 'not noted');
+    await p.click('text=上一家');
+    await is(seen[2], 'back to one turned down');
+    must(!Object.keys((await kept()).off).length, 'still turned down');
+    if (kindNow !== '餐廳') { await tap(p, '不想吃'); must(await p.$('.out'), 'not asked'); await p.click('text=上一家'); await is(seen[2], 'back from a kind'); must(!(await p.$('.out')), 'the kind is still ruled out'); }
+    const cdp = await p.context().newCDPSession(p);
+    const thumb = async (from, to) => { const at = x => [{ x, y: 380 }]; await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: at(from) }); for (let i = 1; i <= 6; i++) await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: at(from + ((to - from) * i) / 6) }); await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }); await p.clock.runFor(200); };
+    await thumb(100, 300);
+    await is(seen[1], 'a push to the right');
+    await thumb(300, 100);
+    await is(seen[2], 'a push to the left, to the one after');
+    await thumb(150, 185);
+    await is(seen[2], 'a small move');
+    // Chosen, and thought better of: the same shop, not eaten.
+    await p.click('text=就吃這家');
+    await p.click('text=再想想');
+    await is(seen[2], 'thought again');
+    must(!(await kept()).ate.length && (await p.$('.act .main')), 'still eaten');
+    await p.click('.place');
+    await p.waitForSelector('.start');
+    must(!(await p.evaluate(() => history.state)), 'the start is not the start');
+    await p.context().close();
+  };
+
   // Morning, night, a mountain, the sea, abroad.
   const edges = async () => {
     const town = marks[5];
@@ -222,7 +300,7 @@ const marks = [['臺北站', '臺北'], ['公館站', '臺北'], ['板橋站', '
     }
   };
   const run = (what, f) => f().catch(e => wrong.push(`${what}: ${e.message.split('\n').slice(0, 3).join(' ')}`));
-  await Promise.all([...[0, 1, 2, 3].map(i => run(`lane ${i}`, () => lane(i))), run('photo', photo), run('orders', orders), run('hours', hours), run('reasons', reasons), run('edges', edges)]);
+  await Promise.all([...[0, 1, 2, 3].map(i => run(`lane ${i}`, () => lane(i))), run('photo', photo), run('orders', orders), run('hours', hours), run('reasons', reasons), run('edges', edges), run('find', find), run('back', back)]);
   await b.close();
   console.log(wrong.length ? `WRONG\n- ${wrong.join('\n- ')}` : 'All as it should be');
   process.exit(wrong.length ? 1 : 0);

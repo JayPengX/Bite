@@ -80,6 +80,9 @@ export function perPerson(spent: Record<string, number>): [number, number] | und
 const MEAL = /餐|食|麵|飯|鍋|小吃|料理|菜館|燒烤|烤肉|便當|熟食|早點|漢堡|披薩|壽司|牛排|海鮮|素|熱狗|三明治|三文治|炸雞|攤|酒家|酒樓|扒房|居酒屋|餃子/;
 const NOT_MEAL = /甜品|冰品|飲料|雪糕|糕餅|餅店|咖啡|茶|酒吧(?!扒房)|酒館|珍珠|曲奇|班戟|冬甩|麵包|商店|用品|食品|食材|禮盒|旅遊|婚禮|宴會|市場|夜市|美食廣場|到會|精品|超級|便利|住宿|酒店|旅館|露營|公園|學校|教室|批發|製造|農/;
 const NOT_NAME = /ktv|麻糬|釣蝦|冰果|冰品|紅豆餅|車輪餅|飲料|手搖|豆花|剉冰|冰店|蛋糕|烘焙|麵包|甜點|超市|便利商店|7-?eleven|全家便利|全聯|星巴克|starbucks|50嵐|製麵(?:廠|所)|食品行|露營|宴會|外燴|辦桌|搬遷|搬到|搬至|移到|移至|結束營業|歇業|停業|(?<!阿)月子|三溫暖|汗蒸|禮賓室|貴賓室|員工餐廳|^\S{1,4}團膳|中央廚房|無對外|宅配(?:晚餐|工廠)|(?:晚餐|冷凍)宅配|網購|冷凍(?:生鮮|食品|調理)|只\S{0,3}售冷凍|(?:製麵|食品|生產)工廠|食材(?:專賣|料?批發)|素食食材|免洗餐具|網咖|撞球|^(?:\S{0,4}夜市|\S{0,3}黃昏市場)$|^\S*(?:食品|企業|實業|國際|科技|顧問|事業|股份)有限公司$/i;
+// 燒仙草 and 刨冰 are no lunch, unless the name or its reviews have a meal in them.
+const SWEET = /仙草|刨冰|雪花冰|冰菓|甜品|芋圓|甜湯/, SAVOURY = /餐|食|麵|飯|鍋|小吃|料理|菜|燒烤|串燒|烤肉|便當|早點|漢堡|披薩|壽司|排|海鮮|素|[雞鴨鵝豬牛羊]|肉|粥|羹|餃|米|粿|粽|豆腐|客家|滷|炸|捲|餅|關東煮/;
+export const onlySweets = (name: string, foods: string[]) => SWEET.test(name) && !SAVOURY.test(name) && !foods.length;
 /** Its own notice in the name counts as closed, except a day off. 月子餐 is brought to mothers at home; a lounge, a staff canteen or a caterer's kitchen is no place to walk into for lunch, and a night market is not one shop. */
 export function servesMeals(name: string, kinds: string[], said: [string, number][]): boolean {
   if (NOT_NAME.test(name) || !kinds.length || !kinds.some(k => MEAL.test(k) && !NOT_MEAL.test(k))) return false;
@@ -93,8 +96,9 @@ export function placeFrom(e: Entry, on: string, was?: Place): Place | null {
   const n = cleanName(e.name);
   // A list of places leaves out what the reviews say: then what they said before still stands.
   if (!/\p{L}/u.test(n) || !(was && !e.said.length) && !servesMeals(e.name, e.kinds, e.said)) return null;
-  const r = perPerson(e.spent) ?? was?.r, keep = was && !e.said.length;
-  return { id: e.id, n, at: e.at, on, h: e.hours, ...(r ? { r } : {}), ...(e.stars ? { v: [e.stars, e.reviews] as [number, number] } : was?.v ? { v: was.v } : {}), ...(was?.o ? { o: was.o } : {}), g: keep ? was.g : groupOf(n, e.kinds, e.said), k: keep ? was.k : foodsOf(e.said) };
+  const r = perPerson(e.spent) ?? was?.r, keep = was && !e.said.length, k = keep ? was.k : foodsOf(e.said);
+  if (onlySweets(n, k)) return null;
+  return { id: e.id, n, at: e.at, on, h: e.hours, ...(r ? { r } : {}), ...(e.stars ? { v: [e.stars, e.reviews] as [number, number] } : was?.v ? { v: was.v } : {}), ...(was?.o ? { o: was.o } : {}), g: keep ? was.g : groupOf(n, e.kinds, e.said), k };
 }
 
 /** The whole list. The copy in git is where the first weekly look starts; after it the `shops` release has the newest. */

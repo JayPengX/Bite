@@ -8,7 +8,7 @@ import { h, icon } from './dom.ts';
 /** The tops of the ranges Google's visitors pick from. */
 const BUDGETS = [200, 400, 600, 1000];
 export const radius = (r: number) => (r < 1000 ? `${r} 公尺` : `${r / 1000} 公里`);
-export const wantWords = (w: Want) => `${radius(w.radius)}${w.budget ? `・$${w.budget} 內` : ''}`;
+export const wantWords = (w: Want) => `${radius(w.radius)}${w.budget ? `・$${w.budget}` : ''}`;
 
 function sheet(title: string, ...body: Parameters<typeof h>[2][]): HTMLDialogElement {
   const d = h('dialog.sheet', { 'aria-label': title },
@@ -73,7 +73,7 @@ export function bookSheet(b: Book, change: () => void) {
     h('p.small', null, '只存在這支手機。吃過的店兩週內不會再出現，沒開的店一個月內不會。'),
     b.ate.length > 0 && [h('h3', null, '吃過的'), h('ul.rows', null, b.ate.map(a => row(a.n, `${GROUPS[a.g]}・${day(a.on)}`, '刪掉', () => { b.ate = b.ate.filter(x => x !== a); })))],
     off.length > 0 && [h('h3', null, '不會出現的'), h('ul.rows', null, off.map(([id, o]) => row(o.n, o.why === 'never' ? '不再推薦' : `${day(o.on)} 沒開`, '恢復', () => { delete b.off[id]; })))],
-    h('button.quiet', { type: 'button', onclick: () => { b.ate = []; b.off = {}; b.taste = {}; delete b.going; change(); d.close(); } }, '全部清掉，連口味一起'));
+    h('button.quiet', { type: 'button', onclick: () => { b.ate = []; b.off = {}; b.taste = {}; b.been = []; delete b.going; change(); d.close(); } }, '全部清掉，連口味和找過的地方'));
 }
 
 const link = (href: string, text: string) => h('a', { href, target: '_blank', rel: 'noopener noreferrer' }, text);
@@ -89,7 +89,7 @@ export async function aboutSheet() {
       fact('again', '怎麼挑', '現在開著、離你近、合這個時間。你常選的多一點，剛吃過的少一點。'),
       fact('map', '資料來源', 'Google 地圖。店的種類是從店名和評論看的，偶爾會錯。'),
       fact('out', '叫外送', '有上外送的店才有圖示，按了直接到那家店。有放大鏡的是同名的店不只一家，幫你搜尋。'),
-      fact('here', '你的位置', '只留在手機裡。Google 只知道要拿哪家店的照片，不知道你在哪。')),
+      fact('here', '你的位置', '只留在手機裡。Google 只知道你打字找的地方，和要拿哪家店的照片，不知道你在哪。')),
     h('div.owner', null,
       h('h3', null, '你是店家？'),
       h('p', null, '資料不對，或不想出現在這裡，寫信告訴我們店名和分店。'),

@@ -1,7 +1,7 @@
 // What stays on the phone: the filters, the shops eaten at, turned down for good
-// or found shut, and which kinds get a yes. Never where the person is.
+// or found shut, which kinds get a yes, and the places looked up. Never where the person is.
 import { RADII, START, type Want } from './core/round.ts';
-import { GROUPS, type Group, type Shop } from './core/types.ts';
+import { GROUPS, type Group, type Shop, type Spot } from './core/types.ts';
 
 export interface Ate { id: string; n: string; g: Group; on: string }
 export interface Off { n: string; on: string; why: 'never' | 'shut' }
@@ -13,11 +13,18 @@ export interface Book {
   taste: Partial<Record<Group, number>>;
   /** The shop just chosen, for when they get there and it is shut. */
   going?: { shop: Shop; at: number };
+  /** The last places looked up, newest first. */
+  been: Spot[];
 }
 
 const KEY = 'bite.v2';
 /** Eaten there this recently, or found shut: not offered. */
 export const AGAIN = 14, SHUT = 30, GOING = 3 * 3_600_000;
+
+const BEEN = 5;
+export function visited(b: Book, p: Spot) {
+  b.been = [p, ...b.been.filter(x => x.n !== p.n || x.a !== p.a)].slice(0, BEEN);
+}
 
 const isDay = (v: unknown) => typeof v === 'string' && /^\d{4}-\d\d-\d\d$/.test(v);
 export function read(raw: string | null): Book {
@@ -30,6 +37,7 @@ export function read(raw: string | null): Book {
     ate: (Array.isArray(j?.ate) ? j.ate : []).filter((a: any) => typeof a?.id === 'string' && typeof a.n === 'string' && a.g in GROUPS && isDay(a.on)).slice(0, 100),
     off: pairs<Off>(j?.off, v => typeof v?.n === 'string' && isDay(v.on) && (v.why === 'never' || v.why === 'shut')),
     taste: pairs<number>(j?.taste, (v, k) => k in GROUPS && typeof v === 'number' && Math.abs(v) <= 5),
+    been: (Array.isArray(j?.been) ? j.been : []).filter((p: any) => typeof p?.n === 'string' && typeof p.a === 'string' && typeof p.k === 'string' && Array.isArray(p.at) && p.at.length === 2 && p.at.every(Number.isFinite)).slice(0, BEEN),
     ...(typeof s?.id === 'string' && typeof s.n === 'string' && Array.isArray(s.at) && typeof j.going.at === 'number' ? { going: j.going } : {})
   };
 }

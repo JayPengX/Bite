@@ -37,6 +37,8 @@ test('stars are kept with how many gave them, and only when they can be stars', 
 test('only a shop that is surely there: open, with hours, reviews and meals, in Taiwan', () => {
   assert.ok(placeFrom(shop(), '2027-01-05'));
   for (const o of [{ closed: true }, { hours: [] }, { reviews: 9 }, { at: [24.48, 118.09] }, { name: '示範牛肉麵(已歇業)' }, { name: '示範蛋糕' }, { name: '示範月子餐', kinds: ['餐廳'] }, { name: '示範機場貴賓室' }, { kinds: ['咖啡店'], said: [] }] as Partial<Entry>[]) assert.equal(placeFrom(shop(o), '2027-01-05'), null, JSON.stringify(o));
+  assert.equal(placeFrom(shop({ name: '示範燒仙草', said: [] }), '2027-01-05'), null, 'only sweets');
+  assert.ok(placeFrom(shop({ name: '示範燒仙草 米糕', said: [] }), '2027-01-05') && placeFrom(shop({ name: '示範燒仙草' }), '2027-01-05'), 'sweets, and a meal too');
   assert.ok(placeFrom(shop({ name: '阿月子油飯' }), '2027-01-05'), 'a cook called 阿月子');
   assert.ok(placeFrom(shop({ name: '示範小館', kinds: ['咖啡店', '餐廳'], said: [['燉飯', 20]] }), '2027-01-05'), 'a café people eat rice at');
 });

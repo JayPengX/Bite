@@ -1,15 +1,17 @@
 import './ui/style.css';
 import { far, inTaiwan, type LatLng } from './core/geo.ts';
-import { dayWords, taiwan } from './core/hours.ts';
+import { dayWords, openAt, taiwan } from './core/hours.ts';
 import { alike, brand, calm, fits, fresh, nearest, openShops, pick, RADII, show, type Mood, type Offer, type Seen, type Want } from './core/round.ts';
-import { search } from './core/search.ts';
+import { merged, type Found } from './core/search.ts';
 import { GROUPS, type Group, type Shop, type Spot } from './core/types.ts';
 import * as data from './data.ts';
+import { askable, places, whereIs } from './find.ts';
 import { photoHad, photoOf, photosOut, type NoPhoto, type Photo } from './photo.ts';
-import { GOING, hidden, lately, likes, load, save, type Book } from './store.ts';
+import { GOING, hidden, lately, likes, load, save, visited, type Book } from './store.ts';
 import { dish, table } from './ui/dishes.ts';
 import { h, icon, mark } from './ui/dom.ts';
 import { aboutSheet, bookSheet, filterSheet, radius, togetherSheet, wantWords } from './ui/sheets.ts';
+import { swipe } from './ui/swipe.ts';
 
 const app = document.getElementById('app')!;
 const book: Book = load();
@@ -24,6 +26,16 @@ let seen: Seen = fresh();
 let now: Offer | null = null;
 let ready = 0; // How far round the place is loaded, in metres.
 let visit = 0; // A slower answer for a place already left is dropped.
+
+/** A shop shown, and all it takes to show it again: going back is the browser's own back. */
+interface Step { o: Offer; note: string; here: Here; mood: Mood; shops: Shop[]; ready: number; undo: (() => void)[] }
+let trail: Step[] = [], step = -1;
+/** Which meal the entries in the browser's history are of. */
+let meal = Date.now();
+type Mark = { meal?: number; i?: number; deep?: number } | null;
+const entry = (): Mark => history.state;
+/** Safari takes so many of these a minute; past that the trail goes on without them. */
+const remember = (how: 'pushState' | 'replaceState', m: Mark) => { try { history[how](m, ''); } catch { /* one step fewer to go back */ } };
 
 const live = h('div.hush', { 'aria-live': 'polite' });
 document.body.append(live);
@@ -51,13 +63,19 @@ function start(trouble?: Trouble) {
   visit++;
   here = null;
   now = null;
+  trail = [];
+  step = -1;
+  meal++;
   const results = h('ul.found', { role: 'listbox', id: 'found', 'aria-label': '找到的地方' });
   const box = h('input', {
-    type: 'search', id: 'where', placeholder: '車站、地區、夜市', autocomplete: 'off', enterKeyHint: 'search',
+    type: 'search', id: 'where', placeholder: '車站、學校、商場、地址', autocomplete: 'off', enterKeyHint: 'search',
     role: 'combobox', 'aria-expanded': 'false', 'aria-controls': 'found', 'aria-label': '找一個地方',
     oninput: () => void look(),
+    // 注音 half typed is not asked for; once it is a word, it is.
+    oncompositionstart: () => { saying = true; },
+    oncompositionend: () => { saying = false; void look(); },
     // Room for the places found, above the keyboard.
-    onfocus: () => { app.querySelector('.start')?.classList.add('finding'); void data.spots().catch(() => {}); },
+    onfocus: () => { app.querySelector('.start')?.classList.add('finding'); void look(); },
     onkeydown: (e: KeyboardEvent) => {
       if (e.isComposing) return;
       if (e.key === 'Enter' || e.key === 'ArrowDown') {
@@ -67,21 +85,48 @@ function start(trouble?: Trouble) {
     }
   }) as HTMLInputElement;
 
-  async function look() {
-    const typed = box.value;
-    let list: Spot[] = [];
-    try {
-      list = search(await data.spots(), typed);
-    } catch {
-      results.replaceChildren(h('li.none', null, '現在連不上網路，找不了地方。'));
-      return;
-    }
-    if (typed !== box.value) return;
+  let asked = 0, timer = 0, saying = false;
+  const LOOKS: Record<string, 'rail' | 'map'> = { rail: 'rail', metro: 'rail' };
+  const row = (s: Found, look: 'rail' | 'map' | 'clock' = LOOKS[s.k] ?? 'map') => h('li', null, h('button', { type: 'button', onclick: () => void choose(s) }, icon(look), h('span', null, h('b', null, s.n), h('small', null, s.a))));
+  const none = (words: string) => h('li.none', null, words);
+  function put(list: Found[], more: string, look?: 'clock') {
     box.setAttribute('aria-expanded', String(!!list.length));
-    results.replaceChildren(
-      ...list.map(s => h('li', null, h('button', { type: 'button', onclick: () => void go({ name: s.n, at: s.at }) }, h('b', null, s.n), h('span', null, s.a)))),
-      ...(typed.trim() && !list.length ? [h('li.none', null, '找不到。試試附近的車站或行政區。')] : [])
-    );
+    results.replaceChildren(...list.map(s => row(s, look)), ...(more ? [none(more)] : []));
+  }
+  /** What the phone knows at once, and what Google knows a moment after. */
+  async function look() {
+    const typed = box.value, mine = ++asked;
+    clearTimeout(timer);
+    // Nothing typed: the places looked up before.
+    if (!typed.trim()) return put(document.activeElement === box ? book.been : [], '', 'clock');
+    const known = await data.spots().catch((): Spot[] => []);
+    if (mine !== asked) return;
+    const alone = merged(known, [], typed), more = askable(typed) && !saying;
+    put(alone, alone.length ? '' : more ? '搜尋中…' : [...typed.trim()].length < 2 ? '' : '找不到這個地方。');
+    if (!more) return;
+    timer = window.setTimeout(async () => {
+      try {
+        const all = merged(known, await places(typed), typed);
+        if (mine === asked) put(all, all.length ? '' : '找不到這個地方。');
+      } catch {
+        if (mine === asked && !alone.length) put([], navigator.onLine ? '找不到。試試附近的車站或行政區。' : '現在連不上網路，找不了地方。');
+      }
+    }, 250);
+  }
+  async function choose(s: Found) {
+    const mine = ++asked;
+    clearTimeout(timer);
+    let at = s.at;
+    if (!at) {
+      put([s], '正在找這個地方…');
+      at = await whereIs(s).catch(() => undefined);
+      if (mine !== asked) return;
+      if (!at) return put([s], '沒有找到它的位置，再點一次試試。');
+    }
+    if (!inTaiwan(at)) return put([], 'Bite 只有台灣的店。');
+    visited(book, { n: s.n, a: s.a, at, k: s.k });
+    save(book);
+    void go({ name: s.n, at });
   }
 
   const spot = h('button.main', { type: 'button', onclick: () => void locate(spot as HTMLButtonElement) }, icon('here'), h('span', null, '用我的位置'));
@@ -131,8 +176,8 @@ function locate(button: HTMLButtonElement) {
 /** Puts Bite at a place with its shops loaded; false when that failed or was overtaken. */
 async function arrive(to: Here): Promise<boolean> {
   const mine = ++visit;
-  // The phone's back button leads to the start; the address never holds a place.
-  if (!history.state?.meal) history.pushState({ meal: true }, '');
+  // Back leads through the shops seen to the start; the address never holds a place.
+  if (!trail.length) remember(entry()?.meal ? 'replaceState' : 'pushState', { meal, deep: entry()?.deep ?? 1 });
   here = to;
   ready = 0;
   seen = fresh();
@@ -197,8 +242,28 @@ async function next() {
 function offer(o: Offer, note: string) {
   show(o, seen);
   now = o;
+  const was = entry(), first = was?.i === undefined;
+  trail = [...trail.slice(0, step + 1), { o, note, here: here!, mood: { ...mood, no: new Set(mood.no) }, shops, ready, undo: [] }];
+  step = trail.length - 1;
+  remember(first ? 'replaceState' : 'pushState', { meal, i: step, deep: (was?.deep ?? 1) + (first ? 0 : 1) });
   result(o, note);
   live.textContent = `${o.shop.n}，${GROUPS[o.shop.g]}，${far(o.away)}`;
+}
+
+/** A shop seen before, as it was then: what was asked for, and what turning it down had noted, taken back. */
+function again(i: number) {
+  visit++;
+  // Looking on is not going there.
+  if (trail[step] && i !== step) untake(trail[step].o.shop);
+  for (let j = step; j >= i; j--) for (const undo of trail[j].undo.splice(0).reverse()) undo();
+  save(book);
+  const s = trail[i], from = i < step ? 'before' : 'after';
+  step = i;
+  ({ here, shops, ready } = s);
+  mood = { ...s.mood, no: new Set(s.mood.no) };
+  now = { ...s.o, open: openAt(s.o.shop.h, taiwan()) };
+  result(now, s.note, from);
+  live.textContent = `${s.o.shop.n}，${GROUPS[s.o.shop.g]}，${far(s.o.away)}`;
 }
 
 /** Arrived, and it is shut: the nearest one open, from that door. */
@@ -221,8 +286,10 @@ function waiting() {
 }
 
 function top() {
-  return h('header.top', null,
-    h('button.place', { type: 'button', onclick: () => (history.state?.meal ? history.back() : start()), 'aria-label': `換地方，現在是${here?.name}` }, icon('back'), h('span', null, here?.name ?? '')),
+  // How long the place's name is, in whole characters: what it needs beside the two buttons.
+  const long = [...(here?.name ?? '')].reduce((n, c) => n + (c.charCodeAt(0) < 256 ? 0.55 : 1), 0);
+  return h(`header.top${long > 8 ? '.longer' : long > 4 ? '.long' : ''}`, null,
+    h('button.place', { type: 'button', onclick: () => (entry()?.meal === meal && entry()?.deep ? history.go(-entry()!.deep!) : start()), 'aria-label': `換地方，現在是${here?.name}` }, icon('back'), h('span', null, here?.name ?? '')),
     h('button.pill', { type: 'button', onclick: () => filterSheet(book.want, w => void change(w)) }, icon('tune'), h('span', null, wantWords(book.want))),
     h('button.pill', { type: 'button', onclick: together }, icon('people'), h('span', null, '一起選')));
 }
@@ -327,23 +394,24 @@ function orders(s: Shop) {
     one('foodpanda', 'panda', panda, () => `${PANDA}restaurant/${panda}`, `${PANDA}restaurants/new?lat=${s.at[0]}&lng=${s.at[1]}&vertical=restaurants&q=${q}`));
 }
 
-function result(o: Offer, note: string) {
+function result(o: Offer, note: string, from = '') {
   const s = o.shop, size = s.n.length > 14 ? 'long' : s.n.length > 7 ? 'mid' : 'short';
-  /** Not this one, and why: the next is chosen by it. */
-  const not = (f: () => void) => () => { f(); save(book); void next(); };
-  const why: [string, () => void][] = [
-    ...(!mood.like && around().some(x => x.shop.id !== s.id && alike(x.shop, s)) ? [['想吃同一種', () => { mood.like = s; likes(book, s.g, 1); }] as [string, () => void]] : []),
-    ...(o.away > 250 ? [['太遠', () => (mood.within = Math.max(200, Math.round((o.away * 0.7) / 50) * 50))] as [string, () => void]] : []),
-    ...(s.r && s.r[1] > 200 ? [['太貴', () => (mood.under = s.r![1])] as [string, () => void]] : []),
-    ...(s.g !== 'other' ? [[`不想吃${GROUPS[s.g]}`, () => { mood.no.add(s.g); if (mood.like?.g === s.g) delete mood.like; likes(book, s.g, -1); }] as [string, () => void]] : []),
-    ['最近吃過', () => { book.ate.unshift({ id: s.id, n: s.n, g: s.g, on: today() }); }],
-    ['不要再推薦', () => { book.off[s.id] = { n: s.n, on: today(), why: 'never' }; }]
+  /** Not this one, and why: the next is chosen by it. What it noted is taken back by going back. */
+  const not = (f: () => (() => void) | void) => () => { const undo = f(); if (undo) trail[step]?.undo.push(undo); save(book); void next(); };
+  const liked = (by: 1 | -1) => { const was = book.taste[s.g]; likes(book, s.g, by); return () => { book.taste[s.g] = was; }; };
+  const why: [string, () => (() => void) | void][] = [
+    ...(!mood.like && around().some(x => x.shop.id !== s.id && alike(x.shop, s)) ? [['想吃同一種', () => { mood.like = s; return liked(1); }] as [string, () => () => void]] : []),
+    ...(o.away > 250 ? [['太遠', () => { mood.within = Math.max(200, Math.round((o.away * 0.7) / 50) * 50); }] as [string, () => void]] : []),
+    ...(s.r && s.r[1] > 200 ? [['太貴', () => { mood.under = s.r![1]; }] as [string, () => void]] : []),
+    ...(s.g !== 'other' ? [[`不想吃${GROUPS[s.g]}`, () => { mood.no.add(s.g); if (mood.like?.g === s.g) delete mood.like; return liked(-1); }] as [string, () => () => void]] : []),
+    ['最近吃過', () => { const a = { id: s.id, n: s.n, g: s.g, on: today() }; book.ate.unshift(a); return () => { book.ate = book.ate.filter(x => x !== a); }; }],
+    ['不要再推薦', () => { book.off[s.id] = { n: s.n, on: today(), why: 'never' }; return () => { delete book.off[s.id]; }; }]
   ];
   const feet = walk(o.away), soon = o.open.state === 'open' && o.open.left <= 60, [till, time] = openWords(o);
   const fact = (value: string, label: string) => h('div', null, h('dt', null, label), h('dd', null, value));
   const days = week(s);
   const more = h('button', { type: 'button', 'aria-expanded': 'false', 'aria-controls': 'week', 'aria-label': `${till} ${time}，看整週的營業時間`, onclick: () => { days.hidden = !days.hidden; more.setAttribute('aria-expanded', String(!days.hidden)); } }, time, icon('down'));
-  const slip = h(`article.slip.of-${s.g}`, { 'aria-label': '這一家' },
+  const slip = h(`article.slip.of-${s.g}${from && `.${from}`}`, { 'aria-label': '這一家' },
     picture(s),
     h('div.shop', null,
       h('div.said', null,
@@ -358,11 +426,12 @@ function result(o: Offer, note: string) {
       h('div.links', null,
         h('a', { href: onMap(s), target: '_blank', rel: 'noopener noreferrer' }, icon('out'), '看菜單'),
         orders(s) || null)));
-  const reasons = h('section.why', { 'aria-label': '換一家，順便說為什麼' }, h('p', null, note), h('div', null, why.map(([label, f]) => h('button', { type: 'button', onclick: not(f) }, label))));
+  const reasons = h('section.why', { 'aria-label': '換一家，順便說為什麼' }, h('div.told', null, h('p', null, note), step > 0 && h('button', { type: 'button', onclick: () => history.back() }, icon('undo'), '上一家')), h('div.whys', null, why.map(([label, f]) => h('button', { type: 'button', onclick: not(f) }, label))));
   const act = h('div.act', null,
     h('button.quiet', { type: 'button', onclick: () => take(o, slip, reasons, act) }, '就吃這家'),
     h('button.main', { type: 'button', onclick: () => void next() }, icon('again'), h('span', null, '換一家')));
   screen('meal', top(), steer(), here?.note && h('p.note', null, here.note), slip, reasons, act);
+  swipe(slip, step > 0 ? () => history.back() : null, () => (trail[step + 1] ? history.forward() : void next()));
   slip.querySelector<HTMLElement>('h1')!.focus({ preventScroll: true });
 }
 
@@ -374,10 +443,10 @@ function take(o: Offer, slip: HTMLElement, reasons: HTMLElement, act: HTMLElemen
   save(book);
   slip.classList.add('taken');
   slip.append(h('strong.stamp', null, '就吃這家'));
-  reasons.replaceChildren(h('p', null, '到了卻沒開？'), h('div', null,
+  reasons.replaceChildren(h('p', null, '到了卻沒開？'), h('div.whys', null,
     h('button', { type: 'button', onclick: () => void rescue(s) }, '沒開，換最近的一家')));
   act.replaceChildren(
-    h('button.quiet', { type: 'button', onclick: () => { untake(s); save(book); void next(); } }, '再想想'),
+    h('button.quiet', { type: 'button', onclick: () => { untake(s); again(step); } }, '再想想'),
     h('a.main', { href: onMap(s), target: '_blank', rel: 'noopener noreferrer' }, icon('map'), h('span', null, '怎麼去')));
   act.querySelector<HTMLElement>('a')!.focus({ preventScroll: true });
   live.textContent = `記下了：${s.n}`;
@@ -403,14 +472,23 @@ function nothing() {
   if (mood.like) add('不同種的也可以', book.want, { ...mood, like: undefined });
   if (book.want.budget !== null) add('不限預算', { ...book.want, budget: null }, mood);
   if (!ways.length) add('全部重來', { ...book.want, budget: null }, calm());
+  const last = trail[step];
   screen('meal', top(), steer(),
     h('div.empty', { role: 'status' }, dish('other'), h('h1', null, ways.length ? '沒有符合的店' : '附近的店都休息了'),
       h('p', null, ways.length ? `${radius(ready)}內現在開著的，都不符合。放寬一樣試試：` : `${radius(ready)}內，沒有 Bite 知道、現在還開著的店。晚點再試，或換個地方。`),
-      h('div.ways', null, ways.map(([label, n, f]) => h('button', { type: 'button', onclick: f }, h('b', null, label), h('span', null, `${n.toLocaleString('en-US')} 家`))))));
+      h('div.ways', null, ways.map(([label, n, f]) => h('button', { type: 'button', onclick: f }, h('b', null, label), h('span', null, `${n.toLocaleString('en-US')} 家`)))),
+      last && h('button.link', { type: 'button', onclick: () => again(step) }, `回到${last.o.shop.n}`)));
   live.textContent = '沒有符合的店';
 }
 
-addEventListener('popstate', () => { document.querySelector('dialog')?.close(); start(); });
-if (history.state?.meal) history.replaceState(null, '');
+addEventListener('popstate', () => {
+  document.querySelector('dialog')?.close();
+  const to = entry();
+  if (to?.meal === meal && to.i !== undefined && trail[to.i]) again(to.i);
+  else start();
+});
+history.scrollRestoration = 'manual';
+// Opened again part way through a meal: that one is over.
+if (entry()) remember('replaceState', null);
 start();
 if ('serviceWorker' in navigator && import.meta.env.PROD) void navigator.serviceWorker.register('./sw.js').catch(() => {});
