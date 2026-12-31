@@ -1,9 +1,9 @@
 // From what Google says of a place to what Bite says of it: whether it is worth
 // sending anyone to, what it mainly is, and what people order there.
-import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { readFileSync, writeFileSync } from 'node:fs';
 import { gunzipSync, gzipSync } from 'node:zlib';
 import { inTaiwan } from '../src/core/geo.ts';
-import type { Group, Shop } from '../src/core/types.ts';
+import { hoursIn, hoursOut, type Group, type Shop } from '../src/core/types.ts';
 import type { Entry } from './google.ts';
 
 /** A shop, the day it was last seen open for business, and how many weeks running it was not found. */
@@ -79,8 +79,8 @@ export function perPerson(spent: Record<string, number>): [number, number] | und
 
 const MEAL = /餐|食|麵|飯|鍋|小吃|料理|菜館|燒烤|烤肉|便當|熟食|早點|漢堡|披薩|壽司|牛排|海鮮|素|熱狗|三明治|三文治|炸雞|攤|酒家|酒樓|扒房|居酒屋|餃子/;
 const NOT_MEAL = /甜品|冰品|飲料|雪糕|糕餅|餅店|咖啡|茶|酒吧(?!扒房)|酒館|珍珠|曲奇|班戟|冬甩|麵包|商店|用品|食品|食材|禮盒|旅遊|婚禮|宴會|市場|夜市|美食廣場|到會|精品|超級|便利|住宿|酒店|旅館|露營|公園|學校|教室|批發|製造|農/;
-const NOT_NAME = /ktv|麻糬|釣蝦|冰果|冰品|紅豆餅|車輪餅|飲料|手搖|豆花|剉冰|冰店|蛋糕|烘焙|麵包|甜點|超市|便利商店|7-?eleven|全家便利|全聯|星巴克|starbucks|50嵐|製麵(?:廠|所)|食品行|露營|宴會|外燴|辦桌|搬遷|搬到|搬至|移到|移至|結束營業|歇業|停業|(?<!阿)月子|三溫暖|汗蒸|禮賓室|貴賓室/i;
-/** Its own notice in the name counts as closed, except a day off. 月子餐 is brought to mothers at home; a lounge or a sauna is no place to walk into for lunch. */
+const NOT_NAME = /ktv|麻糬|釣蝦|冰果|冰品|紅豆餅|車輪餅|飲料|手搖|豆花|剉冰|冰店|蛋糕|烘焙|麵包|甜點|超市|便利商店|7-?eleven|全家便利|全聯|星巴克|starbucks|50嵐|製麵(?:廠|所)|食品行|露營|宴會|外燴|辦桌|搬遷|搬到|搬至|移到|移至|結束營業|歇業|停業|(?<!阿)月子|三溫暖|汗蒸|禮賓室|貴賓室|員工餐廳|^\S{1,4}團膳|中央廚房|無對外|宅配(?:晚餐|工廠)|(?:晚餐|冷凍)宅配|網購|冷凍(?:生鮮|食品|調理)|只\S{0,3}售冷凍|(?:製麵|食品|生產)工廠|食材(?:專賣|料?批發)|素食食材|免洗餐具|網咖|撞球|^(?:\S{0,4}夜市|\S{0,3}黃昏市場)$|^\S*(?:食品|企業|實業|國際|科技|顧問|事業|股份)有限公司$/i;
+/** Its own notice in the name counts as closed, except a day off. 月子餐 is brought to mothers at home; a lounge, a staff canteen or a caterer's kitchen is no place to walk into for lunch, and a night market is not one shop. */
 export function servesMeals(name: string, kinds: string[], said: [string, number][]): boolean {
   if (NOT_NAME.test(name) || !kinds.length || !kinds.some(k => MEAL.test(k) && !NOT_MEAL.test(k))) return false;
   // Mainly a café, a bar or a sweet shop: only when people go there to eat a meal.
@@ -94,12 +94,13 @@ export function placeFrom(e: Entry, on: string, was?: Place): Place | null {
   // A list of places leaves out what the reviews say: then what they said before still stands.
   if (!/\p{L}/u.test(n) || !(was && !e.said.length) && !servesMeals(e.name, e.kinds, e.said)) return null;
   const r = perPerson(e.spent) ?? was?.r, keep = was && !e.said.length;
-  return { id: e.id, n, at: e.at, on, h: e.hours, ...(r ? { r } : {}), ...(e.stars ? { v: [e.stars, e.reviews] as [number, number] } : was?.v ? { v: was.v } : {}), g: keep ? was.g : groupOf(n, e.kinds, e.said), k: keep ? was.k : foodsOf(e.said) };
+  return { id: e.id, n, at: e.at, on, h: e.hours, ...(r ? { r } : {}), ...(e.stars ? { v: [e.stars, e.reviews] as [number, number] } : was?.v ? { v: was.v } : {}), ...(was?.o ? { o: was.o } : {}), g: keep ? was.g : groupOf(n, e.kinds, e.said), k: keep ? was.k : foodsOf(e.said) };
 }
 
+/** The whole list. The copy in git is where the first weekly look starts; after it the `shops` release has the newest. */
 export const FILE = 'data/places.ndjson.gz';
-export const readPlaces = (): Place[] => (existsSync(FILE) ? gunzipSync(readFileSync(FILE)).toString('utf8').split('\n').filter(Boolean).map(l => JSON.parse(l)) : []);
+export const readPlaces = (): Place[] => gunzipSync(readFileSync(FILE)).toString('utf8').split('\n').filter(Boolean).map(l => { const p = JSON.parse(l); return { ...p, h: hoursOut(p.h) }; });
 export function writePlaces(all: Iterable<Place>) {
   const list = [...all].sort((a, b) => a.at[0] - b.at[0] || a.at[1] - b.at[1]);
-  writeFileSync(FILE, gzipSync(list.map(p => JSON.stringify(p)).join('\n') + '\n', { level: 9 }));
+  writeFileSync(FILE, gzipSync(list.map(p => JSON.stringify({ ...p, h: hoursIn(p.h) })).join('\n') + '\n', { level: 9 }));
 }

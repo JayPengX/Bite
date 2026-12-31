@@ -42,7 +42,7 @@ test('foodpanda’s names are read by their sound, and a short or foreign one is
 });
 
 test('the pages reach the phone with their shop', () => {
-  const s = (id: string, o?: [string, string]): Shop => ({ ...shop(id, id), h: [], g: 'rice', k: [], ...(o ? { o } : {}) });
+  const s = (id: string, o?: [string, string]): Shop => ({ ...shop(id, id), h: [{ days: [6, 7], start: '18:00', end: '02:00' }], g: 'rice', k: [], ...(o ? { o } : {}) });
   const list = [s('a'), s('b', ['', 'ab12/shi-fan'])];
   assert.deepEqual(unpack(JSON.parse(JSON.stringify(pack(list)))), list);
   assert.equal('o' in pack([s('a')]), false);

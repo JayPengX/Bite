@@ -68,8 +68,8 @@ phone: the squares near you ─► src/core/round.ts ─► one shop ─► why 
 
 ```
 data/
-├── orders.json          each shop's page on Uber Eats and foodpanda, when known
-├── places.ndjson.gz     every shop: name, place, hours, stars, spend per person, what it sells
+├── places.ndjson.gz     every shop: name, place, hours, stars, spend per person, what it sells, delivery pages
+│                        (after the first weekly look, the newest is the `shops` release)
 └── spots.json           stations, districts and night markets to start from
 scrape/
 ├── refresh.ts           asks Google Maps about every shop again

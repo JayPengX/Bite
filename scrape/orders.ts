@@ -1,5 +1,5 @@
 // node scrape/orders.ts: which shops are on Uber Eats and foodpanda, and at what address
-// → data/orders.json. Both publish a list of all their shops' pages for robots to read (the
+// → each shop's `o` in data/places.ndjson.gz. Both publish a list of all their shops' pages for robots to read (the
 // sitemaps their robots.txt names); nothing else of theirs is read. The lists hold names and
 // no places, so a page is a shop's only when its brand and its branch both agree, or its name
 // and the town, and there is one such page and one such shop in all of Taiwan: first letter by
@@ -7,7 +7,7 @@
 // each list writes those its own way. A wrong shop's page is worse than none, and an app whose
 // list has no such name isn't offered.
 // LISTS=<file> reads both lists from a file, [[uber…], [panda…]], to try a change without asking.
-import { readFileSync, writeFileSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import { isMainThread, parentPort, Worker, workerData } from 'node:worker_threads';
 import { gunzipSync } from 'node:zlib';
@@ -15,13 +15,11 @@ import { pinyin } from 'pinyin-pro';
 import { metres } from '../src/core/geo.ts';
 import type { Spot } from '../src/core/types.ts';
 import { AGENT } from './http.ts';
-import { readPlaces } from './place.ts';
+import { readPlaces, writePlaces } from './place.ts';
 
 export type App = 'uber' | 'panda';
 /** The name is there, but which of its shops this is can't be told: a search finds it. */
 export const MAYBE = '?';
-/** What follows the site's own address: `<name>/<number>` and `<number>/<name>`; MAYBE; '' when it isn't there. */
-export type Orders = Record<string, [uber: string, panda: string]>;
 
 type At = [number, number];
 
@@ -310,9 +308,9 @@ else if (isMainThread && import.meta.url === pathToFileURL(process.argv[1] ?? ''
   console.log(`${uber.length} pages on Uber Eats, ${panda.length} on foodpanda`);
   // Half a list would take links away from shops that have them.
   if (uber.length < 40_000 || panda.length < 40_000) throw new Error('a list is not whole: the links stay as they were');
-  const [u, p] = await Promise.all([aside('uber', uber), aside('panda', panda)]), out: Orders = {};
-  for (const { id } of shops) if (u.has(id) || p.has(id)) out[id] = [u.has(id) ? decodeURIComponent(u.get(id)!) : '', p.get(id) ?? ''];
-  writeFileSync('data/orders.json', JSON.stringify(out).replace(/\],/g, '],\n') + '\n');
+  const [u, p] = await Promise.all([aside('uber', uber), aside('panda', panda)]);
+  // `<name>/<number>` there and `<number>/<name>` here, MAYBE, or '' when it isn't there.
+  writePlaces(shops.map(({ o, ...s }) => (u.has(s.id) || p.has(s.id) ? { ...s, o: [u.has(s.id) ? decodeURIComponent(u.get(s.id)!) : '', p.get(s.id) ?? ''] } : s)));
   const sure = (m: Map<string, string>) => [...m.values()].filter(x => x !== MAYBE).length;
-  console.log(`${sure(u)} shops on Uber Eats and ${u.size - sure(u)} that may be, ${sure(p)} and ${p.size - sure(p)} on foodpanda, ${Object.keys(out).length} on either`);
+  console.log(`${sure(u)} shops on Uber Eats and ${u.size - sure(u)} that may be, ${sure(p)} and ${p.size - sure(p)} on foodpanda, ${shops.filter(s => u.has(s.id) || p.has(s.id)).length} on either`);
 }

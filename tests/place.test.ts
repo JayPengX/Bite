@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { entryOf, placesIn, type Entry } from '../scrape/google.ts';
-import { cleanName, foodsOf, groupOf, perPerson, placeFrom } from '../scrape/place.ts';
+import { cleanName, foodsOf, groupOf, perPerson, placeFrom, servesMeals } from '../scrape/place.ts';
 import { Round } from '../scrape/refresh.ts';
 import { pack } from '../scrape/tiles.ts';
 import { unpack } from '../src/core/types.ts';
@@ -74,13 +74,22 @@ test('a round: one answer brings all its shops up to date, and a missing one goe
   assert.match(new Round([], '2027-01-05').wrong(4), /no answers/);
 });
 
+test('a canteen, a caterer, a frozen-food seller or a whole night market is not a shop to send anyone to', () => {
+  for (const n of ['示範市政府員工餐廳', '示範團膳', '示範中央廚房', '示範晚餐宅配', '示範食品有限公司', '示範夜市']) assert.equal(servesMeals(n, ['餐廳'], []), false, n);
+  for (const n of ['示範員工食堂', '示範便當、團膳', '示範滷味-宅配', '示範雞排示範夜市店', '示範漢堡黃昏市場']) assert.equal(servesMeals(n, ['餐廳'], []), true, n);
+});
+
+test('a shop found again keeps its delivery pages', () => {
+  const o: [string, string] = ['', 'ab12/shi-fan'], was = { ...placeFrom(shop(), '2027-01-05')!, o };
+  assert.deepEqual(placeFrom(shop(), '2027-01-12', was)!.o, o);
+});
+
 test('an area file gives back what went in', () => {
   const a = placeFrom(shop(), '2027-01-05')!, b = placeFrom(shop({ id: 'bbb', spent: {}, said: [] }), '2027-01-05')!;
   const bare = ({ on: _, ...s }: typeof a) => s;
   assert.deepEqual(unpack(JSON.parse(JSON.stringify(pack([a, b])))), [bare(a), bare(b)]);
-  const other = pack([a]) as any;
-  other.p[0].splice(6, 0, 3);
-  assert.throws(() => unpack(other), /another shape/);
+  const { at, g, ...before } = pack([a]);
+  assert.throws(() => unpack(before as any), /another shape/);
   const c = placeFrom(shop({ id: 'ccc', stars: 4.6 }), '2027-01-05')!;
   assert.deepEqual(unpack(JSON.parse(JSON.stringify(pack([a, c, b])))), [bare(a), bare(c), bare(b)]);
 });
