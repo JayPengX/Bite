@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { inTaiwan, metres, tilesAround } from '../src/core/geo.ts';
+import { far, inTaiwan, metres, tilesAround } from '../src/core/geo.ts';
 import { takenBy, whyNot } from '../src/photo.ts';
 import { dayOf, dayWords, openAt, taiwan } from '../src/core/hours.ts';
 import { alike, brand, calm, fits, fresh, nearest, openShops, pick, show, START, suits, type Offer } from '../src/core/round.ts';
@@ -146,3 +146,5 @@ test('`content` is only ever for something drawn: on a real element Safari puts 
   const css = readFileSync('src/ui/style.css', 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
   for (const [, who] of css.matchAll(/([^{}]+)\{[^{}]*(?<![\w-])content:/g)) for (const one of who.split(',')) assert.match(one.trim(), /::(?:before|after)$/);
 });
+
+test('a distance is metres up to a kilometre', () => assert.deepEqual([4, 334, 994, 996, 1840].map(far), ['10 公尺', '330 公尺', '990 公尺', '1.0 公里', '1.8 公里']));

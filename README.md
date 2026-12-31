@@ -25,7 +25,7 @@ When you don't know what to eat, Bite picks one place near you in Taiwan that is
 
 - **One answer, not a list, and nothing to choose first:** Bite goes by the hour, how near a place is, what you ate lately and what you tend to say yes to, and each turn differs from the ones before.
 - **Turn it down with a reason:** 太遠, 太貴, 不想吃這種, 最近吃過. You find out what you want by saying what you don't.
-- **Close, but not this one?** 想吃這種，換別家 looks for the same food elsewhere.
+- **Close, but not this one?** 想吃同一種 looks for the same food elsewhere.
 - **沒開？** At a shut door, one tap gives the nearest open place, from that door.
 - **一起選:** pass the phone round. Each person crosses out what they don't want, and Bite picks from what is left.
 - **It learns:** kinds you say yes to come up a little more. Only on your phone.

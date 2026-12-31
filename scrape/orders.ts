@@ -285,11 +285,15 @@ async function read(url: string): Promise<string> {
 }
 const every = (s: string, w: RegExp) => [...s.matchAll(w)].map(m => m[1]);
 
-const LISTS: Record<App, () => Promise<string[]>> = {
+export const LISTS: Record<App, () => Promise<string[]>> = {
+  // robots.txt names a fifth of its shop lists; the index it names has them all. Half of
+  // Taiwan's pages are written with /tw-en/ only.
   async uber() {
-    const out = new Set<string>();
-    for (const f of every(await read('https://www.ubereats.com/robots.txt'), /^Sitemap: (https:\/\/www\.ubereats\.com\/sitemap-store-\S+)/gm)) for (const p of every(await read(f), /\/tw\/store\/([^/<]+\/[\w-]{22})</g)) out.add(p);
-    return [...out];
+    const out = new Map<string, string>(), index = every(await read('https://www.ubereats.com/robots.txt'), /^Sitemap: (https:\/\/www\.ubereats\.com\/sitemap-index-\S+)/gm);
+    const files = (await Promise.all(index.map(read))).flatMap(x => every(x, /<loc>(https:\/\/www\.ubereats\.com\/sitemap-store-[^<]+)</g));
+    const lane = async () => { for (let f; (f = files.pop()); ) for (const p of every(await read(f), /\/tw(?:-en)?\/store\/([^/<]+\/[\w-]{22})</g)) out.set(p.split('/')[1], p); };
+    await Promise.all([lane(), lane(), lane(), lane()]);
+    return [...out.values()].sort();
   },
   async panda() {
     const at = 'https://www.foodpanda.com.tw/adventure-map/adventure-map-index-restaurant.xml', out = new Set<string>();
@@ -307,7 +311,7 @@ else if (isMainThread && import.meta.url === pathToFileURL(process.argv[1] ?? ''
   const shops = readPlaces(), [uber, panda] = process.env.LISTS ? JSON.parse(readFileSync(process.env.LISTS, 'utf8')) as string[][] : await Promise.all([LISTS.uber(), LISTS.panda()]);
   console.log(`${uber.length} pages on Uber Eats, ${panda.length} on foodpanda`);
   // Half a list would take links away from shops that have them.
-  if (uber.length < 40_000 || panda.length < 40_000) throw new Error('a list is not whole: the links stay as they were');
+  if (uber.length < 250_000 || panda.length < 40_000) throw new Error('a list is not whole: the links stay as they were');
   const [u, p] = await Promise.all([aside('uber', uber), aside('panda', panda)]);
   // `<name>/<number>` there and `<number>/<name>` here, MAYBE, or '' when it isn't there.
   writePlaces(shops.map(({ o, ...s }) => (u.has(s.id) || p.has(s.id) ? { ...s, o: [u.has(s.id) ? decodeURIComponent(u.get(s.id)!) : '', p.get(s.id) ?? ''] } : s)));

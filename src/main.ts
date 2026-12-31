@@ -1,6 +1,6 @@
 import './ui/style.css';
 import { far, inTaiwan, type LatLng } from './core/geo.ts';
-import { dayOf, dayWords, taiwan } from './core/hours.ts';
+import { dayWords, taiwan } from './core/hours.ts';
 import { alike, brand, calm, fits, fresh, nearest, openShops, pick, RADII, show, type Mood, type Offer, type Seen, type Want } from './core/round.ts';
 import { search } from './core/search.ts';
 import { GROUPS, type Group, type Shop, type Spot } from './core/types.ts';
@@ -262,7 +262,7 @@ const spend = ([lo, hi]: [number, number]) => (lo <= 1 ? `$${hi.toLocaleString('
 const onMap = (s: Shop) => `https://www.google.com/maps?cid=${[...s.id].reduce((n, x) => n * 36n + BigInt(parseInt(x, 36)), 0n)}`;
 /** Streets are longer than the straight line, and people walk about 75 m a minute. */
 const walk = (m: number) => { const min = Math.max(1, Math.round((m * 1.3) / 75)); return min <= 30 ? min : 0; };
-const openWords = (o: Offer): [string, string] => (o.open.state !== 'open' ? ['', ''] : o.open.left <= 60 ? ['快打烊了', `剩 ${o.open.left} 分`] : o.open.left >= 1435 ? ['營業', '24 小時'] : ['營業到', o.open.until]);
+const openWords = (o: Offer): [string, string] => (o.open.state !== 'open' ? ['', ''] : o.open.left <= 60 ? ['快打烊了', `剩 ${o.open.left} 分`] : o.open.left >= 1435 ? ['今天營業', '24 小時'] : ['營業到', o.open.until]);
 
 // A long name breaks between words, never inside one.
 const words = 'Segmenter' in Intl ? new Intl.Segmenter('zh-TW', { granularity: 'word' }) : null;
@@ -277,41 +277,41 @@ function byWord(name: string): (string | Node)[] {
   return parts.length ? parts.flatMap((p, i) => (i ? [h('wbr'), p] : [p])) : [name];
 }
 
-/** Today as a bar with the time it is now, and the whole week one tap away. */
+/** The whole week, a tap away from when it closes. */
 function week(s: Shop) {
-  const { day, min } = taiwan(), pc = (m: number) => `${((m / 1440) * 100).toFixed(2)}%`;
-  return h('details.week', null,
-    h('summary', null,
-      h('span', null, h('small', null, '今天'), h('b', null, dayWords(s.h, day))), icon('down'),
-      h('div.bar', { 'aria-hidden': 'true' }, dayOf(s.h, day).map(([a, b]) => h('i', { style: `left:${pc(a)};width:${pc(b - a)}` })), h('em', { style: `left:${pc(min)}` }))),
-    h('ul', null, [1, 2, 3, 4, 5, 6, 7].map(d => h('li', { 'aria-current': d === day && 'date' }, h('span', null, `週${'一二三四五六日'[d - 1]}`), h('span', null, dayWords(s.h, d))))));
+  const { day } = taiwan();
+  return h('ul.week', { id: 'week', hidden: true, 'aria-label': '營業時間' }, [1, 2, 3, 4, 5, 6, 7].map(d => h('li', { 'aria-current': d === day && 'date' }, h('span', null, `週${'一二三四五六日'[d - 1]}`), h('span', null, dayWords(s.h, d)))));
 }
 
 /** Long enough on a shop to be looking at it: one flicked past costs none of the month's photos. */
 const LOOK = 600;
 let looking = 0;
-/** The shop's photo over its name, by itself. No photo, no space for one. */
-function photo(s: Shop, said: HTMLElement, by: HTMLElement) {
-  clearTimeout(looking);
+/** The shop's photo, with nothing over it but who took it. Without one: the foods its reviews
+    name, hung up like the strips on a noodle shop's wall; with neither, no space for it. */
+function picture(s: Shop) {
+  const by = h('p.by', { 'aria-live': 'polite' });
+  const wall = s.k.length > 0 && h('div.wall', { role: 'group', 'aria-label': '評論常提到' }, h('small', null, '評論常提到'), s.k.map(k => h('span', null, k)));
+  const pic = h('div.pic', null, wall, by);
+  const is = (state: 'waiting' | 'photo' | 'hung' | 'bare') => (pic.className = `pic ${state}`);
   const put = (got: Photo | NoPhoto) => {
-    said.classList.remove('waiting');
     if (typeof got !== 'string') {
       const [name, page] = got.by ?? [];
-      said.classList.add('seen');
-      said.prepend(h('img', { src: got.src, alt: `${s.n}的照片` }));
+      is('photo');
+      pic.prepend(h('img', { src: got.src, alt: `${s.n}的照片` }));
       by.replaceChildren('照片：', ...(name ? [page ? h('a', { href: page, target: '_blank', rel: 'noopener noreferrer' }, name) : name, '・'] : []), h('span', { translate: false }, 'Google Maps'));
       return;
     }
-    said.classList.remove('seen');
+    is(wall ? 'hung' : 'bare');
     if (got === 'full') by.replaceChildren('這個月的照片額度用完了，下個月再回來。');
     if (got === 'failed') by.replaceChildren('照片沒有出來。', h('button', { type: 'button', onclick: () => ask() }, '再試一次'));
   };
-  const ask = async () => { by.replaceChildren(); said.classList.add('seen', 'waiting'); put(await photoOf(s)); };
+  const ask = async () => { by.replaceChildren(); is('waiting'); put(await photoOf(s)); };
+  clearTimeout(looking);
   const had = photoHad(s);
-  if (had) return put(had);
-  if (photosOut()) return put('full');
-  said.classList.add('seen', 'waiting');
-  looking = window.setTimeout(ask, LOOK);
+  if (had) put(had);
+  else if (photosOut()) put('full');
+  else { is('waiting'); looking = window.setTimeout(ask, LOOK); }
+  return pic;
 }
 
 const UBER = 'https://www.ubereats.com/tw/', PANDA = 'https://www.foodpanda.com.tw/';
@@ -332,34 +332,32 @@ function result(o: Offer, note: string) {
   /** Not this one, and why: the next is chosen by it. */
   const not = (f: () => void) => () => { f(); save(book); void next(); };
   const why: [string, () => void][] = [
-    ...(!mood.like && around().some(x => x.shop.id !== s.id && alike(x.shop, s)) ? [['想吃這種，換別家', () => { mood.like = s; likes(book, s.g, 1); }] as [string, () => void]] : []),
+    ...(!mood.like && around().some(x => x.shop.id !== s.id && alike(x.shop, s)) ? [['想吃同一種', () => { mood.like = s; likes(book, s.g, 1); }] as [string, () => void]] : []),
     ...(o.away > 250 ? [['太遠', () => (mood.within = Math.max(200, Math.round((o.away * 0.7) / 50) * 50))] as [string, () => void]] : []),
     ...(s.r && s.r[1] > 200 ? [['太貴', () => (mood.under = s.r![1])] as [string, () => void]] : []),
     ...(s.g !== 'other' ? [[`不想吃${GROUPS[s.g]}`, () => { mood.no.add(s.g); if (mood.like?.g === s.g) delete mood.like; likes(book, s.g, -1); }] as [string, () => void]] : []),
     ['最近吃過', () => { book.ate.unshift({ id: s.id, n: s.n, g: s.g, on: today() }); }],
     ['不要再推薦', () => { book.off[s.id] = { n: s.n, on: today(), why: 'never' }; }]
   ];
-  const fact = (label: string, value: string, more = '', cls = '') => value && h(`div${cls}`, null, h('dt', null, label), h('dd', null, h('b', null, value), more && h('span', null, more)));
-  const feet = walk(o.away), soon = o.open.state === 'open' && o.open.left <= 60;
-  const by = h('p.by', { 'aria-live': 'polite' });
+  const feet = walk(o.away), soon = o.open.state === 'open' && o.open.left <= 60, [till, time] = openWords(o);
+  const fact = (value: string, label: string) => h('div', null, h('dt', null, label), h('dd', null, value));
+  const days = week(s);
+  const more = h('button', { type: 'button', 'aria-expanded': 'false', 'aria-controls': 'week', 'aria-label': `${till} ${time}，看整週的營業時間`, onclick: () => { days.hidden = !days.hidden; more.setAttribute('aria-expanded', String(!days.hidden)); } }, time, icon('down'));
   const slip = h(`article.slip.of-${s.g}`, { 'aria-label': '這一家' },
-    h('div.said', null,
-      h('div.tag', null,
-        h('p.kind', null, GROUPS[s.g]),
-        s.v && h('p.stars', null, h('b', null, icon('star'), s.v[0].toFixed(1)), h('span', null, `${s.v[1].toLocaleString('en-US')} 則評論`))),
-      // What its reviews keep naming, hung up like the strips on a noodle shop's wall.
-      s.k.length > 0 && h('div.wall', { role: 'group', 'aria-label': '評論常提到' }, h('small', null, '評論常提到'), s.k.map(k => h('span', null, k))),
-      h(`h1.name.${size}`, { tabIndex: -1 }, ...byWord(s.n))),
-    h('div.shop', null, by,
+    picture(s),
+    h('div.shop', null,
+      h('div.said', null,
+        h('p.kind', null, h('b', null, GROUPS[s.g]), s.v && h('span.stars', null, icon('star'), `${s.v[0].toFixed(1)}（${s.v[1].toLocaleString('en-US')}）`)),
+        h(`h1.name.${size}`, { tabIndex: -1 }, ...byWord(s.n)),
+        s.k.length > 0 && h('p.foods', null, h('span', null, '評論常提到 '), s.k.join('、'))),
       h('dl.facts', null,
-        feet ? fact('走路約', `${feet} 分鐘`, `直線 ${far(o.away)}`) : fact('直線', far(o.away)),
-        s.r && fact('每人約', spend(s.r)),
-        fact(...openWords(o), '', soon ? '.soon' : '')),
-      week(s),
+        feet ? fact(`走路 ${feet} 分`, `直線 ${far(o.away)}`) : fact(far(o.away), '直線距離'),
+        s.r && fact(spend(s.r), '每人約'),
+        time && h(`div.till${soon ? '.soon' : ''}`, null, h('dt', null, till), h('dd', null, more))),
+      days,
       h('div.links', null,
         h('a', { href: onMap(s), target: '_blank', rel: 'noopener noreferrer' }, icon('out'), '看菜單'),
         orders(s) || null)));
-  photo(s, slip.querySelector<HTMLElement>('.said')!, by);
   const reasons = h('section.why', { 'aria-label': '換一家，順便說為什麼' }, h('p', null, note), h('div', null, why.map(([label, f]) => h('button', { type: 'button', onclick: not(f) }, label))));
   const act = h('div.act', null,
     h('button.quiet', { type: 'button', onclick: () => take(o, slip, reasons, act) }, '就吃這家'),
@@ -375,7 +373,7 @@ function take(o: Offer, slip: HTMLElement, reasons: HTMLElement, act: HTMLElemen
   book.going = { shop: s, at: Date.now() };
   save(book);
   slip.classList.add('taken');
-  slip.querySelector('.tag')!.append(h('strong.stamp', null, '就吃這家'));
+  slip.append(h('strong.stamp', null, '就吃這家'));
   reasons.replaceChildren(h('p', null, '到了卻沒開？'), h('div', null,
     h('button', { type: 'button', onclick: () => void rescue(s) }, '沒開，換最近的一家')));
   act.replaceChildren(

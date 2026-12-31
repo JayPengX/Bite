@@ -40,9 +40,9 @@ const marks = [['臺北站', '臺北'], ['公館站', '臺北'], ['板橋站', '
       await p.click('text=用我的位置');
       await p.waitForSelector('.name');
       got.push(await name(p));
-      must(!(await p.$('.slip .dish')) && (await p.$('.bar i')), `${m.n}: a drawing for a shop, or no hours`);
+      must(!(await p.$('.slip .dish')) && (await p.$('.till button')), `${m.n}: a drawing for a shop, or no hours`);
       const before = p.asked.length;
-      for (let k = 0; k < 9; k++) { await p.click('text=換一家'); got.push(await name(p)); }
+      for (let k = 0; k < 9; k++) { await p.click('.act .main'); got.push(await name(p)); }
       must(p.asked.length === before, `${m.n}: a reroll asked for ${p.asked.slice(before)}`);
       must(new Set(got).size === got.length, `${m.n}: the same shop twice`);
       const digits = m.at.map(v => String(v).slice(0, 6));
@@ -61,26 +61,26 @@ const marks = [['臺北站', '臺北'], ['公館站', '臺北'], ['板橋站', '
     await p.route('**/api/bite/photo', r => (told.push(r.request().postDataJSON()), r.fulfill(say)));
     await p.click('text=用我的位置');
     await p.waitForSelector('.name');
-    for (let i = 0; i < 5; i++) await p.click('text=換一家');
+    for (let i = 0; i < 5; i++) await p.click('.act .main');
     must(!told.length, 'a photo of a shop flicked past');
-    await p.waitForSelector('.said img');
-    must(await p.waitForFunction(() => document.querySelector('.said img').naturalWidth > 0).catch(() => 0), 'the photo is not shown');
+    await p.waitForSelector('.pic img');
+    must(await p.waitForFunction(() => document.querySelector('.pic img').naturalWidth > 0).catch(() => 0), 'the photo is not shown');
     must(/示範客人・Google Maps/.test(await p.innerText('.by')), `the photo's line: ${await p.innerText('.by')}`);
     await shot(p, 'photo');
     must(told.length === 1 && told[0].n === (await name(p)) && Object.keys(told[0]).sort().join() === 'at,id,n' && !m.at.every((v, i) => told[0].at[i] === v), `told ${JSON.stringify(told)}`);
     for (const [status, code, words] of [[404, 'NO_PHOTO', ''], [502, 'PHOTO_FAILED', '再試一次'], [429, 'CAP_REACHED', '用完了']]) {
       say = { status, contentType: 'application/json', body: JSON.stringify({ code }) };
       const n = told.length;
-      await p.click('text=換一家');
-      await p.waitForSelector('.said.seen');
-      await p.waitForSelector('.said:not(.seen)');
+      await p.click('.act .main');
+      await p.waitForSelector('.pic.waiting');
+      await p.waitForSelector('.pic.hung, .pic.bare', { state: 'attached' });
       must(told.length === n + 1 && (await p.innerText('.by').catch(() => '')).includes(words), `${code}: ${await p.innerText('.by').catch(() => '')}`);
     }
     // Used up: nothing more is asked.
     const n = told.length;
-    await p.click('text=換一家');
+    await p.click('.act .main');
     await p.waitForTimeout(900);
-    must(told.length === n && !(await p.$('.said.seen')), 'asked after the last one');
+    must(told.length === n && !(await p.$('.pic.waiting')), 'asked after the last one');
     await p.context().close();
   };
 
@@ -98,7 +98,7 @@ const marks = [['臺北站', '臺北'], ['公館站', '臺北'], ['板橋站', '
         seen[says.includes('訂這家') ? 'own' : 'search']++;
       }
       must(!(await p.$('.order:not(:has(a))')), 'delivery with no app');
-      await p.click('text=換一家');
+      await p.click('.act .main');
     }
     must(seen.own && seen.none, `delivery links: ${JSON.stringify(seen)}`);
     console.log(`delivery: ${seen.own} to the shop's own page, ${seen.search} to a search, ${seen.none} not there`);
@@ -116,24 +116,24 @@ const marks = [['臺北站', '臺北'], ['公館站', '臺北'], ['板橋站', '
     await p.keyboard.press('Enter');
     await p.waitForSelector('.name');
     await shot(p, 'shop');
-    for (let i = 0; i < 20 && (await away(p)) <= 300; i++) await p.click('text=換一家');
+    for (let i = 0; i < 20 && (await away(p)) <= 300; i++) await p.click('.act .main');
     const was = await away(p);
     await tap(p, '太遠');
-    for (let i = 0; i < 5; i++) { must((await away(p)) < was, `太遠, and then ${await away(p)} after ${was}`); await p.click('text=換一家'); }
+    for (let i = 0; i < 5; i++) { must((await away(p)) < was, `太遠, and then ${await away(p)} after ${was}`); await p.click('.act .main'); }
     await p.click('.out button');
-    for (let i = 0; i < 20 && (await kind(p)) === '餐廳'; i++) await p.click('text=換一家');
+    for (let i = 0; i < 20 && (await kind(p)) === '餐廳'; i++) await p.click('.act .main');
     const no = await kind(p);
     await tap(p, '不想吃');
-    for (let i = 0; i < 12; i++) { must((await kind(p)) !== no, `${no} again`); await p.click('text=換一家'); }
+    for (let i = 0; i < 12; i++) { must((await kind(p)) !== no, `${no} again`); await p.click('.act .main'); }
     await shot(p, 'steered');
     // More of the same: every one shares its kind or a food, till that is undone.
     await p.click('.out button');
-    const facts = async () => [await kind(p), ...(await p.locator('.wall span').allInnerTexts())];
-    for (let i = 0; i < 20 && (await facts()).length < 3; i++) await p.click('text=換一家');
+    const facts = async () => [await kind(p), ...(await p.locator('.wall span').allTextContents())];
+    for (let i = 0; i < 20 && (await facts()).length < 3; i++) await p.click('.act .main');
     const want = await facts(), model = await name(p);
-    await tap(p, '想吃這種');
-    for (let i = 0; i < 6; i++) { const f = await facts(); must(f[0] === want[0] || f.slice(1).some(x => !SIDE.test(x) && want.slice(1).some(y => x.includes(y) || y.includes(x))), `like ${model} (${want}): ${f}`); must((await name(p)) !== model, 'the same one again'); await p.click('text=換一家'); }
-    must(!(await p.$('.why button:has-text("想吃這種")')) && (await p.innerText('.out')).includes('像'), 'what was asked for is not shown');
+    await tap(p, '想吃同一種');
+    for (let i = 0; i < 6; i++) { const f = await facts(); must(f[0] === want[0] || f.slice(1).some(x => !SIDE.test(x) && want.slice(1).some(y => x.includes(y) || y.includes(x))), `like ${model} (${want}): ${f}`); must((await name(p)) !== model, 'the same one again'); await p.click('.act .main'); }
+    must(!(await p.$('.why button:has-text("想吃同一種")')) && (await p.innerText('.out')).includes('像'), 'what was asked for is not shown');
     await shot(p, 'alike');
     await p.click('.out button');
     must(!(await p.$('.out')), 'not undone');
@@ -166,14 +166,14 @@ const marks = [['臺北站', '臺北'], ['公館站', '臺北'], ['板橋站', '
     const second = await p.innerText('.cross label:nth-child(1)');
     await p.check('.cross label:nth-child(1) input');
     await p.click('text=選好了');
-    for (let i = 0; i < 12; i++) { must(![first, second].includes(await kind(p)), `crossed out, and still ${await kind(p)}`); await p.click('text=換一家'); }
+    for (let i = 0; i < 12; i++) { must(![first, second].includes(await kind(p)), `crossed out, and still ${await kind(p)}`); await p.click('.act .main'); }
     // The budget holds and is kept; back leads to the start.
     await p.click('.pill');
     await p.check('#budget1');
     await shot(p, 'filters');
     await p.keyboard.press('Escape');
     await p.waitForSelector('dialog', { state: 'detached' });
-    for (let i = 0; i < 8; i++) { must(/\$200 以內/.test(await p.innerText('.facts')), `over the budget: ${await p.innerText('.facts')}`); await p.click('text=換一家'); }
+    for (let i = 0; i < 8; i++) { must(/\$200 以內/.test(await p.innerText('.facts')), `over the budget: ${await p.innerText('.facts')}`); await p.click('.act .main'); }
     await p.goBack();
     await p.click('text=我的紀錄');
     await shot(p, 'record');

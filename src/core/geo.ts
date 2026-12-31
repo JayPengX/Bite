@@ -31,4 +31,4 @@ const ISLANDS: [number, number, number, number][] = [
 ];
 export const inTaiwan = ([lat, lng]: LatLng) => ISLANDS.some(([a, b, c, d]) => lat > a && lat < b && lng > c && lng < d);
 
-export const far = (m: number) => (m < 1000 ? `${Math.max(10, Math.round(m / 10) * 10)} 公尺` : `${(m / 1000).toFixed(1)} 公里`);
+export const far = (m: number) => (m < 995 ? `${Math.max(10, Math.round(m / 10) * 10)} 公尺` : `${(m / 1000).toFixed(1)} 公里`);

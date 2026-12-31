@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { matched, pageName, parts } from '../scrape/orders.ts';
+import { LISTS, matched, pageName, parts } from '../scrape/orders.ts';
 import { pack } from '../scrape/tiles.ts';
 import { unpack, type Shop } from '../src/core/types.ts';
 
@@ -63,4 +63,18 @@ test('a big chain’s page is its branch’s, whatever is written round it', () 
 test('a closed account, a copy or a courier’s page is no place to order', () => {
   assert.deepEqual(uber(['示範阿明牛肉麵-lost', 'duplicate示範阿明牛肉麵', 'do-not-activated-|-示範阿明牛肉麵'], [shop('a', '示範阿明牛肉麵')]), {});
   assert.deepEqual([...matched([shop('a', '阿明山海牛肉麵')], ['ab12/a-ming-shan-hai-niu-rou-mian-pandago'], 'panda')], []);
+});
+
+test('Uber Eats’ list is every file its index names, in both of its languages', async t => {
+  const at = 'https://www.ubereats.com/', id = (n: number) => `${U}${n}`, loc = (...a: string[]) => a.map(x => `<loc>${at}${x}</loc>`).join('');
+  const site: Record<string, string> = {
+    'robots.txt': `Sitemap: ${at}sitemap-index-1.xml.gz\nSitemap: ${at}sitemap-store-1-0.xml.gz\n`,
+    'sitemap-index-1.xml.gz': loc('sitemap-store-1-0.xml.gz', 'sitemap-store-1-1.xml.gz', 'sitemap-geo-1-0.xml.gz'),
+    'sitemap-store-1-0.xml.gz': loc(`tw/store/a/${id(0)}`, `jp/store/x/${id(1)}`),
+    'sitemap-store-1-1.xml.gz': loc(`tw-en/store/b/${id(2)}`, `tw-en/store/a/${id(0)}`)
+  };
+  t.mock.method(globalThis, 'fetch', async (u: string) => (u.slice(at.length) in site ? new Response(site[u.slice(at.length)]) : new Response('', { status: 404 })));
+  assert.deepEqual(await LISTS.uber(), [`a/${id(0)}`, `b/${id(2)}`]);
+  delete site['sitemap-store-1-1.xml.gz'];
+  await assert.rejects(LISTS.uber(), /404/, 'half a list is no list');
 });
