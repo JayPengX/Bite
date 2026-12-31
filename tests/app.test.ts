@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { inTaiwan, metres, tilesAround } from '../src/core/geo.ts';
@@ -139,4 +140,9 @@ test('every kind of food has its dish, whole and drawn from nothing but shapes',
   assert.deepEqual(Object.keys(DISHES).sort(), Object.keys(GROUPS).sort());
   for (const [g, art] of Object.entries(DISHES)) assert.ok(art.length > 200 && !/NaN|undefined|url|href|id=/.test(art), g);
   assert.equal(new Set(ROUND).size, 8);
+});
+
+test('`content` is only ever for something drawn: on a real element Safari puts it in the element’s place', () => {
+  const css = readFileSync('src/ui/style.css', 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+  for (const [, who] of css.matchAll(/([^{}]+)\{[^{}]*(?<![\w-])content:/g)) for (const one of who.split(',')) assert.match(one.trim(), /::(?:before|after)$/);
 });

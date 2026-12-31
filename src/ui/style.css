@@ -171,7 +171,9 @@ footer nav { display: flex; gap: 1.25rem; }
 .week li[aria-current] { color: var(--ink); font-weight: 700; }
 /* Its photo, over the name: the kind and the foods hang on it. */
 .said.seen { --pic: 11.5rem; padding-top: calc(var(--pic) + 1rem); grid-template: 'name' auto / 1fr; }
-.said > img, .said.waiting::before { content: ''; position: absolute; inset: 0 0 auto; width: 100%; height: var(--pic); object-fit: cover; background: rgb(255 255 255 / 0.14); }
+/* `content` is for the drawn one only: Safari takes it at its word on a picture too, and shows none. */
+.said.waiting::before { content: ''; }
+.said > img, .said.waiting::before { position: absolute; inset: 0 0 auto; width: 100%; height: var(--pic); object-fit: cover; background: rgb(255 255 255 / 0.14); }
 .said > img { animation: arrive 0.25s ease-out; }
 @keyframes arrive { from { opacity: 0; } }
 .said.waiting::before { animation: waiting 1s ease-in-out infinite alternate; }
